@@ -504,6 +504,7 @@ const car = new THREE.Group(); car.rotation.x = -PI / 2; scene.add(car);
 const sig = new THREE.Group(); sig.rotation.x = -PI / 2; sig.visible = false; scene.add(sig);
 
 const wiresG = grp(car);
+const stubG = grp(car); stubG.visible = false;       // 모터 단계 ~ 배선 ⑤ 전: 판 위로 뽑아 둔 모터선
 const ledObjs = {}, HOLES = {};
 function buildCar() {
   const bottomHoles = [...STANDOFFS.map(([x, y]) => [x, y, 3.2, "s"]), ...LEDS.map(([x, y]) => [x, y, 5, "l"]),
@@ -624,6 +625,16 @@ function buildWires(mount) {
   for (const [name, y0, c] of [["5V", 48.8, ORG], ["GND", 41.2, BLK]]) {
     const e = espPin(name), xb = mount.xf - 7.5;
     wire(g[3], [[-71, y0, 47.6], [-64, y0 + 4, 49], [-40, 30, 49], [-14, 24, 48], [xb - 6, 14, 49], [xb, 11 + (c === ORG ? 1.5 : 0), 60], [xb, 11 + (c === ORG ? 1.5 : 0), e.z - 16], pt(e.clone().sub(U.clone().multiplyScalar(4))), pt(e)], c);
+  }
+  for (const s of [1, -1]) {                         // 모터 단계: 모터 꼬리 단자 → Ø8 구멍 → 판 위에 눕혀 둠
+    wire(stubG, [[-60.8, s * 52, WR + 4], [-64, s * 46, 38], [-62, s * 40, 44], [-62, s * 40, 56], [-56, s * 34, 64], [-40, s * 28, 50], [-22, s * 26, 47]], s > 0 ? RED : BLK, 1);
+    wire(stubG, [[-60.8, s * 60, WR + 4], [-66, s * 48, 38], [-62.5, s * 41, 44], [-62.5, s * 41, 57], [-57, s * 36, 67], [-42, s * 31, 51], [-24, s * 30, 47]], s > 0 ? BLK : RED, 1);
+    const cv = document.createElement("canvas"); cv.width = 640; cv.height = 96; const c2 = cv.getContext("2d");
+    c2.fillStyle = "rgba(255,255,255,.95)"; c2.fillRect(0, 0, 640, 96); c2.strokeStyle = "#1f6fb2"; c2.lineWidth = 6; c2.strokeRect(3, 3, 634, 90);
+    c2.fillStyle = "#12395c"; c2.font = '700 40px "IBM Plex Sans KR", sans-serif'; c2.textAlign = "center"; c2.textBaseline = "middle";
+    c2.fillText("모터선 2가닥 → Ø8 구멍 → 판 위", 320, 50);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false })); sp.scale.set(70, 10.5, 1); sp.position.set(-62, s * 40, 82); sp.renderOrder = 10; stubG.add(sp);
+    cylZ(stubG, .5, 14, M("stubpin", 0x1f6fb2), -62, s * 40, 70, 8);
   }
   // ⑤ 모터 → L298N OUT (Ø8 구멍으로 올라옴)
   for (const s of [1, -1]) {
@@ -1071,7 +1082,7 @@ const STEPS = [
   { t: "윗판 · 카메라 기둥 부품 자르기", p: [], cut: 4, holes: "up", tools: "커터칼 · 쇠자 · 송곳 · 드릴 3mm·12mm(또는 3mm→8mm→칼로 넓힘) · 사포 · 각도기",
     d: "① 윗판 145×100: 아래판과 같은 방법으로 자르고, Uno 구멍 4개 Ø3.2 · 서포트 4개 Ø3.2 · 배선 구멍 Ø12 를 뚫음 (12mm 날이 없으면 8mm 로 뚫고 칼로 둥글게 넓혀 사포). Uno 구멍은 Uno 를 대보고 맞으면 뚫기. ② 2장째 판에서 기둥 2장 20×113: 폭이 좁아 꺾다가 부러지기 쉬우니 끝까지 칼로 그어 자름. ③ 카메라판 27×26. ④ 쐐기 2개 (30° 직각삼각형, 13×22.5): 짧은 변을 먼저 자르고 빗변은 각도기로 30° 확인 후. ⑤ 기둥 받침 2개 (20×25 직각삼각형). ⑥ 작은 부품은 사포를 책상에 놓고 부품을 문질러 다듬음. 조각은 봉투에 모아 두고 카메라 단계에서 붙임." },
   { t: "모터에 고정판 달기", p: ["아래판", "TT 모터", "모터 고정판"], tools: "드라이버 · 송곳 · 펜 (키트 나사 포함)",
-    d: "① 모터 2개의 선(빨강·검정)이 풀리지 않았는지 확인. ② 키트 아크릴 고정판을 모터 안쪽 면에 대고 긴 M3 나사 2개를 모터 몸통 구멍에 관통 → 반대편 너트를 손으로 조임 (세게 조이면 기어박스가 휘어 뻑뻑해짐). ③ 판을 뒤집어 고정판 눕힌 면을 아래판 밑면에 대고, 바퀴축(흰 축)이 뒤 끝에서 152.5mm 선에 오게 맞춤. ④ 펜으로 고정판 구멍을 표시 → 3mm 로 뚫고 M3 나사·너트로 고정 (구멍이 안 맞으면 순간접착제 + 나사 1개). ⑤ 모터선은 Ø8 구멍으로 판 위로 올려 둠." },
+    d: "① 모터 2개의 선(빨강·검정)이 풀리지 않았는지 확인. ② 키트 아크릴 고정판을 모터 안쪽 면에 대고 긴 M3 나사 2개를 모터 몸통 구멍에 관통 → 반대편 너트를 손으로 조임 (세게 조이면 기어박스가 휘어 뻑뻑해짐). ③ 판을 뒤집어 고정판 눕힌 면을 아래판 밑면에 대고, 바퀴축(흰 축)이 뒤 끝에서 152.5mm 선에 오게 맞춤. ④ 펜으로 고정판 구멍을 표시 → 3mm 로 뚫고 M3 나사·너트로 고정 (구멍이 안 맞으면 순간접착제 + 나사 1개). ⑤ 선 빼기 (그림의 빨강·검정 선): 모터 꼬리(은색 통 끝) 단자에서 나온 2가닥을 모아, 그 모터 바로 위의 Ø8 구멍(뒤 끝에서 9.05cm · 옆 끝에서 2.75cm)에 밑에서 위로 넣음 → 판 위로 8cm 쯤 뽑아 가운데(L298N 자리) 쪽으로 눕히고 마스킹테이프로 임시 고정. 판 밑에 남은 선은 팽팽하지 않게 조금 여유를 두되 바퀴·축에 닿지 않게. 단자의 납땜 자리가 약하니 선을 잡아당기지 말 것. 왼쪽·오른쪽 모터 각각 자기 쪽 구멍으로." },
   { t: "바퀴 끼우기", p: ["바퀴"], tools: "손 · 자",
     d: "바퀴 가운데 D자 구멍을 모터 바깥쪽 흰 축의 평평한 면에 맞춰 끝까지 밀어 넣음 (돌리면서 누르면 들어감). 두 바퀴 중심 사이 165mm, 바퀴가 판 옆면에 닿지 않는지 확인. 손으로 돌려 걸리는 곳이 없어야 함." },
   { t: "볼캐스터 달기", p: ["볼캐스터"], tools: "3mm 드릴 · 드라이버",
@@ -1155,6 +1166,7 @@ function applyStep(animate = true) {
   $("bPrev").disabled = cur === 0; $("bNext").disabled = cur === ST().length - 1;
   parts.filter(mine).forEach(p => { const k = stepOf(p); p.objs.forEach(([o]) => o.visible = k <= cur); });
   wiresG.visible = true;
+  { const a = STEPS.findIndex(q => q.t.startsWith("모터에")), b = STEPS.findIndex(q => q.t.startsWith("배선 ⑤")); stubG.visible = tab === "car" && cur >= a && cur < b; }
   solderG.visible = !!st.solder || $("tSolder").getAttribute("aria-pressed") === "true"; showRec = st.solder !== "must";
   stepT0 = animate ? performance.now() : 0;
   const now = parts.filter(p => mine(p) && st.p.some(n => p.name.startsWith(n)));
@@ -1167,7 +1179,7 @@ function applyStep(animate = true) {
 function setSteps(on) {
   stepMode = on; showCut(-1); $("stepCard").hidden = !on; $("explode").value = 0; $("explode").disabled = on; setExplode(0); select(null);
   if (on) { cur = 0; applyStep(); }
-  else { parts.forEach(p => p.objs.forEach(([o]) => o.visible = true)); setExplode(0); solderG.visible = $("tSolder").getAttribute("aria-pressed") === "true"; showRec = true; view("iso"); }
+  else { stubG.visible = false; parts.forEach(p => p.objs.forEach(([o]) => o.visible = true)); setExplode(0); solderG.visible = $("tSolder").getAttribute("aria-pressed") === "true"; showRec = true; view("iso"); }
 }
 function animateStep() {
   if (!stepMode || !stepT0) return;
