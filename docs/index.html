@@ -458,9 +458,9 @@ function camMount(p) {                 // 카메라판 + 암 헤더 + 30° 쐐�
   const s = new THREE.Shape(); s.moveTo(xf, bb.z); s.lineTo(tb.x, tb.z); s.lineTo(xf, tb.z); s.lineTo(xf, bb.z);
   const wg = new THREE.ExtrudeGeometry(s, { depth: 16, bevelEnabled: false }); wg.translate(0, 0, -8);
   add(g, wg, mat.foamex(), 0, 0, 0, PI / 2, 0, 0);
-  const s2 = new THREE.Shape(); s2.moveTo(0, 0); s2.lineTo(-22, 0); s2.lineTo(0, 26); s2.lineTo(0, 0);
+  const s2 = new THREE.Shape(); s2.moveTo(0, 0); s2.lineTo(20, 0); s2.lineTo(0, 25); s2.lineTo(0, 0);     // 받침은 기둥 앞 (뒤는 L298N 자리)
   for (const y of [7, -7]) { const gg = new THREE.ExtrudeGeometry(s2, { depth: 3, bevelEnabled: false }); gg.translate(0, 0, -1.5);
-    add(g, gg, mat.foamex(), xf - 6, y, Z1 + 3, PI / 2, 0, 0); }
+    add(g, gg, mat.foamex(), xf, y, Z1 + 3, PI / 2, 0, 0); }
   return { g, xf, top: tb.z };
 }
 function led5(p, x, y, z, color) {     // 5mm LED: 몸통 + 돔 + 테두리 + 다리
@@ -1096,7 +1096,7 @@ const STEPS = [
   { t: "방향지시등 LED + 220Ω", p: ["방향지시등"], tools: "인두기(권장) 또는 절연테이프", solder: "rec", dir: [.15, 1.4, .45],
     d: "① 노랑 LED 4개를 네 모서리 Ø5 구멍에 아래에서 위로 꽂음 (머리가 판 위로). ② 긴 다리(+)에 220Ω 한쪽을 꼬아 납땜 → 저항 반대쪽에 노랑 선. ③ 짧은 다리(−)에 검정 선. ④ 이음부를 절연테이프로 감아 다리끼리 닿지 않게. 선 끝은 아직 아무 데도 꽂지 않음 (⑧ 배선에서)." },
   { t: "카메라 기둥·쐐기·카메라판", p: ["카메라 기둥"], tools: "칼 · 순간접착제(24번) · 각도기",
-    d: "① 5단계에서 잘라 둔 기둥 2장·받침 2개·30° 쐐기·카메라판을 꺼냄. ② 기둥 2장을 겹쳐 붙여 두께 6mm. ③ 아래판 앞쪽 표시 위치에 세우고 뒤에 받침 2개를 붙여 흔들리지 않게. ④ 기둥 맨 위 앞면에 쐐기 → 카메라판 순서로 붙임 (카메라판이 아래로 30°). ⑤ 카메라판에 암 헤더 2줄(8핀) 간격을 ESP32-CAM 에 맞춰 붙임 — CAM 보드를 꽂은 채로 붙이면 정확함." },
+    d: "① 5단계에서 잘라 둔 기둥 2장·받침 2개·30° 쐐기·카메라판을 꺼냄. ② 기둥 2장을 겹쳐 붙여 두께 6mm. ③ 아래판 앞쪽 표시 위치에 세우고 기둥 앞면 아래에 받침 2개(삼각, 긴 변 25mm 를 기둥에)를 붙여 흔들리지 않게 — 기둥 바로 뒤는 L298N 자리라 받침은 앞에. ④ 기둥 맨 위 앞면에 쐐기 → 카메라판 순서로 붙임 (카메라판이 아래로 30°). ⑤ 카메라판에 암 헤더 2줄(8핀) 간격을 ESP32-CAM 에 맞춰 붙임 — CAM 보드를 꽂은 채로 붙이면 정확함." },
   { t: "ESP32-CAM + 광각 렌즈", p: ["ESP32-CAM"], tools: "손 · 노트북 (업로드는 MB 보드로 먼저)",
     d: "① 검정 FPC 고정 걸쇠를 올리고 기본 카메라를 빼서 160° 렌즈(5번) 케이블을 금색 접점이 보드 쪽으로 끝까지 꽂고 걸쇠를 내림. ② MB 보드에 꽂아 USB 로 코드 업로드, 화면 확인. ③ MB 에서 CAM 보드만 빼서 카메라판 헤더에 꽂음 (안테나가 위). 렌즈 높이 바닥에서 약 150mm." },
   { t: "서포트 + 윗판", p: ["황동 서포트", "윗판"], tools: "드라이버 · M3×30 황동 서포트 4개(14번)",
