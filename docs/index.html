@@ -1168,6 +1168,7 @@ function applyStep(animate = true) {
   wiresG.visible = true;
   { const a = STEPS.findIndex(q => q.t.startsWith("모터에")), b = STEPS.findIndex(q => q.t.startsWith("배선 ⑤")); stubG.visible = tab === "car" && cur >= a && cur < b; }
   solderG.visible = !!st.solder || $("tSolder").getAttribute("aria-pressed") === "true"; showRec = st.solder !== "must";
+  parts.forEach(p => p.objs.forEach(([o, v]) => place(o, v, 0)));      // 앞 단계 내려앉기 도중에 넘기면 부품이 떠 있는 채 남음 → 제자리로
   stepT0 = animate ? performance.now() : 0;
   const now = parts.filter(p => mine(p) && st.p.some(n => p.name.startsWith(n)));
   const ck = st.cut != null ? st.cut : -1; showCut(ck);
