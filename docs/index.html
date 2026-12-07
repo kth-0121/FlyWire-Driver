@@ -326,7 +326,7 @@ function l298n(p) {                    // 초록 L298N 모듈 (실물 사진 기
   const tex = pcbTex(43, 43, "#1d7a3e", t => {                 // 글자 자리: (차 y + 21.5, 차 x + 21.5)
     traces(t, 43, 43, "#2b9a52", 46, 3);
     [[3, 3], [40, 3], [3, 40], [40, 40]].forEach(([x, y]) => ring(t, x, y, 1.9));
-    T(t, "OUTA", 38.5, 17, 1.4, { rot: PI / 2 }); T(t, "OUTB", 4.5, 17, 1.4, { rot: PI / 2 });
+    T(t, "OUTA", 4.5, 17, 1.4, { rot: PI / 2 }); T(t, "OUTB", 38.5, 17, 1.4, { rot: PI / 2 });
     T(t, "L298N", 21.5, 22.5, 2.2);
   });
   const b = pcb(g, 43, 43, 1.6, 0x1d7a3e, tex, 0, 0, .8); b.rotation.z = -PI / 2;
