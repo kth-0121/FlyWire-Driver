@@ -242,6 +242,17 @@ function wire(p, pts, color, r = .75) {
   const curve = new THREE.CatmullRomCurve3(pts.map(a => V3(...a)), false, "centripetal");
   return add(p, new THREE.TubeGeometry(curve, Math.max(24, pts.length * 14), r, 8, false), M("w" + color, color, { roughness: .5 }));
 }
+function route(p, pts, color, r = .75, rad = 2.5) {       // 꼭짓점을 직선으로 잇고 모서리만 둥글게 — 정리된 배선용
+  const P = pts.map(a => V3(...a)), path = new THREE.CurvePath(); let prev = P[0];
+  const line = (u, v) => { if (u.distanceTo(v) > 1e-4) path.add(new THREE.LineCurve3(u, v)); };
+  for (let i = 1; i < P.length - 1; i++) {
+    const u = P[i].clone().sub(P[i - 1]), v = P[i + 1].clone().sub(P[i]), k = Math.min(rad, u.length() / 2, v.length() / 2);
+    const q0 = P[i].clone().addScaledVector(u.normalize(), -k), q1 = P[i].clone().addScaledVector(v.normalize(), k);
+    line(prev, q0); path.add(new THREE.QuadraticBezierCurve3(q0, P[i], q1)); prev = q1;
+  }
+  line(prev, P[P.length - 1]);
+  return add(p, new THREE.TubeGeometry(path, Math.max(16, Math.round(path.getLength() / 1.2)), r, 8, false), M("w" + color, color, { roughness: .5 }));
+}
 function dupont(p, x, y, z) { box(p, 2.54, 2.54, 12, mat.black(), x, y, z + 6); }
 
 // ───────────────────────── 부품 등록 (목록·강조·분해)
@@ -606,29 +617,37 @@ const WIRING = [
     ["LED 4개 짧은 다리(−)", "Uno GND (디지털 헤더 쪽)", "검정"]]],
 ];
 function buildWires(mount) {
-  const top = Z1 + 3 + 2.4 + 1.6, hdrTop = top + 2.5 + 12;
-  const L = (x, y, z) => [LX + x, y, z];
-  const RED = 0xd8312b, BLK = 0x1c1c1c, ORG = 0xf08a1c;
+  // 배선 원칙: 직각으로만 꺾고, 같은 방향 선은 나란히, 부품을 뚫지 않게.
+  //   아래판 위 바닥 길(z = PL) · L298N 단자 높이(top+4) · 윗판 Ø12 구멍(−20, 9) 한 묶음 · Uno 헤더 위 높이별 층 · 기둥 오른쪽 옆 세로 길
+  const top = Z1 + 3 + 2.4 + 1.6, PL = Z1 + 3 + 1.5, RZ = Z2 + 3 + 1.4;
+  const RED = 0xd8312b, BLK = 0x1c1c1c, ORG = 0xf08a1c, YEL = 0xe8b10f, GRY = 0x9aa0a6, PNK = 0xe377c2;
   const pt = v => [v.x, v.y, v.z];
   const g = WIRING.map(([name, no, spec]) => { const w = grp(wiresG); part({ no, name, spec }, [[w, V3(0, 0, 0)]]); return w; });
-  // ① 배터리 → L298N 12V·GND (단자대 뒤쪽 구멍)
-  wire(g[0], [[-56, 4, 60], [-50, 4, 52], [-38, -8, 49], L(-24, -1.08, top + 4), L(-21.6, -1.08, top + 4)], RED);
-  wire(g[0], [[-56, -4, 60], [-50, -6, 51], [-36, -10, 49.5], L(-24, 4, top + 4), L(-21.6, 4, top + 4)], BLK);
-  // ② L298N 12V·GND → Uno VIN·GND (윗판 배선 구멍)
+  const TX = LX - 21.6, T12 = -1.08, TG = 4;             // 전원 단자 선 구멍 x · 12V 칸 y · GND 칸 y
+  const plug = (k, pin) => { dupont(g[k], pin.x, pin.y, pin.z - 6); return [pin.x, pin.y, pin.z + 6]; };
+  const esp = n => { const e = espPin(n), a = e.clone().sub(U.clone().multiplyScalar(16)); return [e, a]; };   // 핀 · 핀 뒤 16mm (점퍼 꽂히는 방향)
+
+  // ① 배터리 → L298N 12V·GND
+  route(g[0], [[-56, -4, 60], [-50, -4, 60], [-50, -4, top + 4], [-30, -4, top + 4], [-30, T12, top + 4], [TX, T12, top + 4]], RED);
+  route(g[0], [[-56, 4, 60], [-52, 4, 60], [-52, 4, top + 4], [TX, TG, top + 4]], BLK);
+
+  // ② L298N 12V·GND → 윗판 구멍 → Uno VIN·GND
   const vin = unoPin(PPIN.VIN, false), ugnd = unoPin(PPIN.GND2, false);
-  wire(g[1], [L(-21.6, -1.08, top + 4.2), L(-27, 0, top + 9), [-26, 4, 68], [-20, 7, 78], [-26, 0, 92], [vin.x + 4, vin.y + 2, vin.z + 14], [vin.x, vin.y, vin.z + 10], [vin.x, vin.y, vin.z]], RED);
-  wire(g[1], [L(-21.6, 4, top + 4.2), L(-27, 5, top + 10), [-24, 6, 68], [-20, 10, 78], [-28, 2, 94], [ugnd.x + 4, ugnd.y + 2, ugnd.z + 14], [ugnd.x, ugnd.y, ugnd.z + 10], [ugnd.x, ugnd.y, ugnd.z]], BLK);
-  // ③ 12V·GND → MP1584 IN
-  wire(g[2], [L(-21.6, -1.08, top + 3.8), L(-26, 1, top + 2), [-45, 24, 48], [-62, 30, 49], [-86, 52, 48], [-89, 48.8, 47.6]], RED);
-  wire(g[2], [L(-21.6, 4, top + 3.8), L(-25, 7, top + 2), [-43, 22, 47.5], [-60, 28, 48], [-86, 37, 48], [-89, 41.2, 47.6]], BLK);
-  // ④ MP1584 OUT → ESP32-CAM 5V·GND (기둥 뒤로 올라감)
-  for (const [name, y0, c] of [["5V", 48.8, ORG], ["GND", 41.2, BLK]]) {
-    const e = espPin(name), xb = mount.xf - 7.5;
-    wire(g[3], [[-71, y0, 47.6], [-64, y0 + 4, 49], [-40, 30, 49], [-14, 24, 48], [xb - 6, 14, 49], [xb, 11 + (c === ORG ? 1.5 : 0), 60], [xb, 11 + (c === ORG ? 1.5 : 0), e.z - 16], pt(e.clone().sub(U.clone().multiplyScalar(4))), pt(e)], c);
-  }
+  route(g[1], [[TX, T12, top + 5.3], [-27.5, T12, top + 5.3], [-27.5, T12, 62], [-27.5, 7.5, 62], [-22.6, 7.5, 62], [-22.6, 7.5, 102], [-22.6, vin.y, 102], [vin.x, vin.y, 102], plug(1, vin)], RED);
+  route(g[1], [[TX, TG, top + 5.3], [-29, TG, top + 5.3], [-29, TG, 63.3], [-29, 10.5, 63.3], [-22.6, 10.5, 63.3], [-22.6, 10.5, 103.3], [-22.6, ugnd.y, 103.3], [ugnd.x, ugnd.y, 103.3], plug(1, ugnd)], BLK);
+
+  // ③ L298N 12V·GND → MP1584 IN (배터리 홀더와 MP1584 사이 길)
+  route(g[2], [[TX, T12, top + 2.7], [-33, T12, top + 2.7], [-33, T12, 48.5], [-33, 30.8, 48.5], [-99, 30.8, 48.5], [-99, 48.8, 48.5], [-89, 48.8, 47.6]], RED);
+  route(g[2], [[TX, TG, top + 2.7], [-31.5, TG, top + 2.7], [-31.5, TG, 48.5], [-31.5, 32.6, 48.5], [-97, 32.6, 48.5], [-97, 41.2, 48.5], [-89, 41.2, 47.6]], BLK);
+
+  // ④ MP1584 OUT → 판 바닥을 따라 오른쪽으로 → 기둥 오른쪽 옆으로 올라가 ESP32-CAM 5V·GND
+  { const [e, a] = esp("5V"), [e2, a2] = esp("GND");
+    route(g[3], [[-71, 48.8, 47.6], [-71, 57, PL], [-44, 57, PL], [-44, -30.6, PL], [a.x, -30.6, PL], [a.x, -30.6, a.z], pt(a), pt(e)], ORG, .6);
+    route(g[3], [[-71, 41.2, 47.6], [-71, 41.2, 52], [-71, 59, 52], [-71, 59, PL], [-42.4, 59, PL], [-42.4, -29, PL], [a2.x, -29, PL], [a2.x, -29, a2.z], pt(a2), pt(e2)], BLK, .6); }
+
   for (const s of [1, -1]) {                         // 모터 단계: 모터 꼬리 단자 → Ø8 구멍 → 판 위에 눕혀 둠
-    wire(stubG, [[-60.8, s * 52, WR + 4], [-64, s * 46, 38], [-62, s * 40, 44], [-62, s * 40, 56], [-56, s * 34, 64], [-40, s * 28, 50], [-22, s * 26, 47]], s > 0 ? RED : BLK, 1);
-    wire(stubG, [[-60.8, s * 60, WR + 4], [-66, s * 48, 38], [-62.5, s * 41, 44], [-62.5, s * 41, 57], [-57, s * 36, 67], [-42, s * 31, 51], [-24, s * 30, 47]], s > 0 ? BLK : RED, 1);
+    wire(stubG, [[-60.8, s * 52, WR + 4], [-64, s * 46, 38], [-62, s * 40, 44], [-62, s * 40, 56], [-56, s * 34, 64], [-40, s * 28, 50], [-22, s * 26, 47]], s > 0 ? BLK : RED, 1);
+    wire(stubG, [[-60.8, s * 60, WR + 4], [-66, s * 48, 38], [-62.5, s * 41, 44], [-62.5, s * 41, 57], [-57, s * 36, 67], [-42, s * 31, 51], [-24, s * 30, 47]], s > 0 ? RED : BLK, 1);
     const cv = document.createElement("canvas"); cv.width = 640; cv.height = 96; const c2 = cv.getContext("2d");
     c2.fillStyle = "rgba(255,255,255,.95)"; c2.fillRect(0, 0, 640, 96); c2.strokeStyle = "#1f6fb2"; c2.lineWidth = 6; c2.strokeRect(3, 3, 634, 90);
     c2.fillStyle = "#12395c"; c2.font = '700 40px "IBM Plex Sans KR", sans-serif'; c2.textAlign = "center"; c2.textBaseline = "middle";
@@ -636,31 +655,37 @@ function buildWires(mount) {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false })); sp.scale.set(70, 10.5, 1); sp.position.set(-62, s * 40, 82); sp.renderOrder = 10; stubG.add(sp);
     cylZ(stubG, .5, 14, M("stubpin", 0x1f6fb2), -62, s * 40, 70, 8);
   }
-  // ⑤ 모터 → L298N OUT (Ø8 구멍으로 올라옴)
+  // ⑤ 모터 → Ø8 구멍 → L298N 옆 단자 (왼쪽: 뒤 칸 빨강·앞 칸 검정, 오른쪽은 반대)
   for (const s of [1, -1]) {
-    wire(g[4], [[-60.8, s * 52, WR + 4], [-64, s * 46, 38], [-62, s * 40, 44], [-62, s * 40, 50], [-36, s * 31, 52], L(-14.54, s * 25.5, top + 4), L(-14.54, s * 21.6, top + 4)], s > 0 ? RED : BLK);
-    wire(g[4], [[-60.8, s * 60, WR + 4], [-66, s * 48, 38], [-62.5, s * 41, 44], [-62.5, s * 41, 51], [-32, s * 34, 53], L(-9.46, s * 26.5, top + 4), L(-9.46, s * 21.6, top + 4)], s > 0 ? BLK : RED);
+    route(g[4], [[-60.8, s * 52, WR + 4], [-61, s * 40, WR + 4], [-61, s * 40, top + 4], [-61, s * 29.5, top + 4], [LX - 9.46, s * 29.5, top + 4], [LX - 9.46, s * 21.6, top + 4]], s > 0 ? BLK : RED);
+    route(g[4], [[-60.8, s * 60, WR + 4], [-63, s * 60, WR + 4], [-63, s * 40, WR + 4], [-63, s * 40, top + 4], [-63, s * 27, top + 4], [LX - 14.54, s * 27, top + 4], [LX - 14.54, s * 21.6, top + 4]], s > 0 ? RED : BLK);
   }
-  // ⑥ Uno D5 D7 D8 D9 D10 D6 → ENA IN1 IN2 IN3 IN4 ENB (점퍼선)
-  const jc = [0x8e44ad, 0x27ae60, 0x8d5524, 0x2ecc71, 0xa0522d, 0x9b59b6];
+
+  // ⑥ Uno D5 D7 D8 D9 D10 D6 → 흰 6핀 커넥터: 헤더 바깥으로 나란히 → 윗판 구멍 → 커넥터
+  const jc = [0x8e44ad, 0x27ae60, 0x8d5524, 0x2ecc71, 0xa0522d, 0x9b59b6], rank = { 5: 0, 6: 1, 7: 2, 8: 3, 9: 4, 10: 5 };
   [5, 7, 8, 9, 10, 6].forEach((d, i) => {
-    const pin = unoPin(DPIN[d], true), hy = 11, hx = LX - 13.85 + i * 2.54;      // 흰 6핀 커넥터 (앞뒤로 한 줄)
-    dupont(g[5], pin.x, pin.y, pin.z - 6); dupont(g[5], hx, hy, top + 2.5);
-    wire(g[5], [[pin.x, pin.y, pin.z + 6], [pin.x, pin.y, pin.z + 12], [pin.x + 18, 18 - i, pin.z + 10], [-21, 7 + i * .7, 82], [-20.5, 7 + i * .7, 77], [hx + 1, hy, hdrTop + 8], [hx, hy, hdrTop]], jc[i], .6);
+    const pin = unoPin(DPIN[d], true), r = rank[d], cx = LX - 13.85 + i * 2.54;
+    const yl = 28 + 1.3 * r, xt = -36 + 1.3 * r, hy = [6.5, 9, 11.5][r >> 1], hx = r % 2 ? -17.4 : -20, zt = 104 + (r % 2) * 1.3, zd = 66 + 1.1 * r;
+    dupont(g[5], cx, 11, top + 2.5);
+    route(g[5], [plug(5, pin), [pin.x, pin.y, 104], [pin.x, yl, 104], [xt, yl, 104], [xt, hy, zt], [hx, hy, zt], [hx, hy, zd], [cx, hy, zd], [cx, 11, zd], [cx, 11, top + 14.5]], jc[i], .6, 2);
   });
-  // ⑦ ESP32 GPIO14 → D12, D11 → 분압 → GPIO15
-  for (const [io, d, c, rx] of [["IO14", 12, 0xe377c2, 0], ["IO15", 11, 0x9aa0a6, 1]]) {
-    const pin = unoPin(DPIN[d], true), e = espPin(io), xb = mount.xf - 8.5;
-    dupont(g[6], pin.x, pin.y, pin.z - 6);
-    const via = rx ? [[-30, -20, Z2 + 6], [-12, -24, Z2 + 6]] : [];
-    wire(g[6], [[pin.x, pin.y, pin.z + 6], [pin.x, pin.y, pin.z + 12], [pin.x + 20, pin.y - 6, pin.z + 6], ...via, [-4, rx ? -8 : 6, Z2 + 8], [xb, rx ? -6 : 7, Z2 + 14], [xb, rx ? -6 : 7, e.z - 16], pt(e.clone().sub(U.clone().multiplyScalar(4))), pt(e)], c, .6);
-  }
-  // ⑧ 방향지시등: 노랑 = D2/D3, 검정 = GND
-  for (const [k, x, y] of [["Lf", 58, 58], ["Lr", -145, 58], ["Rf", 58, -58], ["Rr", -145, -58]]) {
-    const pin = unoPin(DPIN[y > 0 ? 2 : 3], true), gn = unoPin(DPIN.GND, true), sx = Math.sign(x), sy = Math.sign(y);
-    const r0 = [x - sx * 18.5, y - sy * 6, Z1 + 4.4];
-    wire(g[7], [r0, [r0[0] - sx * 6, y - sy * 10, Z1 + 4.5], [-60, sy * 47, Z1 + 5], [-60, sy * 47, Z2 - 4], [pin.x + 10, sy * 46, Z2 + 8], [pin.x, pin.y + 1, pin.z + 16], [pin.x, pin.y, pin.z + 6]], 0xe8b10f, .55);
-    wire(g[7], [[x + 1.27, y, Z1 + 3.5], [x - sx * 4, y - sy * 2, Z1 + 4.5], [-66, sy * 50, Z1 + 5], [-66, sy * 50, Z2 - 4], [gn.x + 10, sy * 48, Z2 + 8], [gn.x, gn.y + 1, gn.z + 16], [gn.x, gn.y, gn.z + 6]], BLK, .55);
+
+  // ⑦ D12 ← GPIO14 (직접) · D11 → 10kΩ → GPIO15, 그 점에서 10kΩ+10kΩ → GND (분압)
+  { const d11 = unoPin(DPIN[11], true), d12 = unoPin(DPIN[12], true), pg = unoPin(PPIN.GND, false), [e15, a15] = esp("IO15"), [e14, a14] = esp("IO14");
+    route(g[6], [plug(6, d11), [d11.x, d11.y, 108], [d11.x, 36.5, 108], [-28, 36.5, 108], [-28, -21, 108], [-28, -21, RZ], [-28, -23.5, RZ]], GRY, .6);
+    route(g[6], [[-28, -36.5, RZ], [-28, -38.5, RZ], [-20, -38.5, RZ], [-20, -36.5, RZ]], GRY, .5, 1);                 // 저항 1 — 저항 2 (여기서 GPIO15 로)
+    route(g[6], [[-20, -23.5, RZ], [-20, -21.5, RZ], [-12, -21.5, RZ], [-12, -23.5, RZ]], BLK, .5, 1);                 // 저항 2 — 저항 3
+    route(g[6], [[-24, -38.5, RZ], [-24, -40, RZ], [a15.x, -40, RZ], [a15.x, -25.5, RZ], [a15.x, -25.5, a15.z], pt(a15), pt(e15)], GRY, .6);
+    route(g[6], [[-12, -36.5, RZ], [-12, -36.5, RZ + 2.5], [-12, -44, RZ + 2.5], [-12, -44, RZ], [pg.x, -44, RZ], [pg.x, -44, 104.6], [pg.x, pg.y, 104.6], plug(6, pg)], BLK, .6);
+    route(g[6], [plug(6, d12), [d12.x, d12.y, 109.3], [d12.x, 37.8, 109.3], [-26.4, 37.8, 109.3], [-26.4, -24.2, 109.3], [a14.x, -24.2, 109.3], [a14.x, -24.2, a14.z], pt(a14), pt(e14)], PNK, .6); }
+
+  // ⑧ 방향지시등: 판 가장자리 길 → 윗판 바깥으로 올라가 → Uno D2(왼쪽)·D3(오른쪽)·GND
+  for (const sy of [1, -1]) {
+    const pin = unoPin(DPIN[sy > 0 ? 2 : 3], true), gn = unoPin(DPIN.GND, true), zy = sy > 0 ? 114 : 118, zb = zy + 2;
+    route(g[7], [[39.5, sy * 52, Z1 + 4.4], [39.5, sy * 62, PL], [-36, sy * 62, PL]], YEL, .55);
+    route(g[7], [[-126.5, sy * 52, Z1 + 4.4], [-126.5, sy * 62, PL], [-36, sy * 62, PL], [-36, sy * 62, zy], [pin.x, sy * 62, zy], [pin.x, pin.y, zy], plug(7, pin)], YEL, .55);
+    route(g[7], [[59.27, sy * 58, Z1 + 3.5], [59.27, sy * 64.5, PL], [-38.5, sy * 64.5, PL]], BLK, .55);
+    route(g[7], [[-143.73, sy * 58, Z1 + 3.5], [-143.73, sy * 64.5, PL], [-38.5, sy * 64.5, PL], [-38.5, sy * 64.5, zb], [gn.x, sy * 64.5, zb], [gn.x, gn.y, zb], plug(7, gn)], BLK, .55);
   }
 }
 
