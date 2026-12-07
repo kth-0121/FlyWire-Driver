@@ -332,12 +332,14 @@ function batteryHolder(p) {           // 18650 2구 직렬 홀더 (스위치 달
   box(g, 77, 41, 1, mat.tape(), 0, 0, -.5);
   return g;
 }
-function l298n(p) {                    // 초록 L298N 모듈 (실물 사진 기준): 전원 3칸·누름 스위치 뒤, 모터 단자 양옆, 점퍼·흰 6핀 커넥터 가운데, 방열판 앞
+let l298caps;                          // ENA·ENB 점퍼 캡 2개 (배선 ⑥ 에서 뽑음)
+function l298n(p) {                    // 초록 L298N 모듈 HW-093 (실물 사진 기준): 전원 3칸(VCC·GND·5V)·스위치 S1 뒤, 모터 단자 OUTA·B 왼쪽 / OUTC·D 오른쪽,
+                                       // 가운데 2×4 핀 헤더 (앞줄 ENA·5V·5V·ENB, 뒷줄 INA·INB·INC·IND), 흰 5핀 = 스테퍼 모터 출력(안 씀), 방열판 앞
   const g = grp(p, LX, 0, Z1 + 3 + 2.4);
   const tex = pcbTex(43, 43, "#1d7a3e", t => {                 // 글자 자리: (차 y + 21.5, 차 x + 21.5)
     traces(t, 43, 43, "#2b9a52", 46, 3);
     [[3, 3], [40, 3], [3, 40], [40, 40]].forEach(([x, y]) => ring(t, x, y, 1.9));
-    T(t, "OUTA", 4.5, 17, 1.4, { rot: PI / 2 }); T(t, "OUTB", 38.5, 17, 1.4, { rot: PI / 2 });
+    T(t, "OUTA·B", 7.5, 23, 1.2); T(t, "OUTC·D", 35.5, 23, 1.2); T(t, "IN A B C D", 21.5, 9.6, 1.1); T(t, "HW-093", 33, 4, 1.1);
     T(t, "L298N", 21.5, 22.5, 2.2);
   });
   const b = pcb(g, 43, 43, 1.6, 0x1d7a3e, tex, 0, 0, .8); b.rotation.z = -PI / 2;
@@ -356,16 +358,16 @@ function l298n(p) {                    // 초록 L298N 모듈 (실물 사진 기
       cylZ(t, 1.6, .8, mat.silver(), x, -1, 10.3, 16); box(t, 2.6, .4, .3, M("slot", 0x333333), x, -1, 10.7);
       box(t, 3.2, .4, 3.4, M("hole", 0x050505), x, 3.76, 4); }
   };
-  term(2, -12, 17.75, PI); term(2, -12, -17.75, 0); term(3, -17.75, 4, -PI / 2);
+  term(2, -6, 17.75, PI); term(2, -6, -17.75, 0); term(3, -17.75, 4, -PI / 2);
   box(g, 6, 6, 3.5, M("swbody", 0xb9bdc1, { roughness: .5 }), -18.3, -8, top + 1.75);    // 누름 스위치 (전원 단자 옆)
   cylZ(g, 1.7, 1.6, M("swbtn", 0xe9e9e6), -18.3, -8, top + 4.2, 16);
-  // 점퍼 3개 (2줄 핀 + 검정 캡) · 흰 6핀 제어 커넥터 — 핀 이름은 실물 글자 확인
-  for (let i = 0; i < 3; i++) { const y = -3.3 + i * 2.54;
-    for (const x of [-11.5, -14.04]) cylZ(g, .32, 6, mat.silver(), x, y, top + 3, 6);
-    box(g, 5.2, 2.3, 5, mat.black(), -12.77, y, top + 4.5); }
-  box(g, 17, 5.2, 6, M("xh", 0xf2f2ec, { roughness: .6 }), -7.5, 11, top + 3);
-  for (let i = 0; i < 6; i++) cylZ(g, .32, 7, mat.silver(), -13.85 + i * 2.54, 11, top + 3.5, 6);
-  box(g, 5, 6, 2, mat.black(), -3, -9, top + 1);                                       // 5V 레귤레이터
+  // 2×4 핀 헤더: 뒷줄 INA·INB·INC·IND, 앞줄 ENA·5V·5V·ENB (왼쪽→오른쪽). 캡 2개가 ENA–5V, 5V–ENB 를 이음
+  box(g, 5.6, 10.6, 2.5, mat.black(), -7.75, 0, top + 1.25);
+  for (const x of [-9, -6.5]) for (let i = 0; i < 4; i++) cylZ(g, .32, 8.5, mat.silver(), x, 3.81 - i * 2.54, top + 4.25, 6);
+  l298caps = grp(g); for (const y of [2.54, -2.54]) box(l298caps, 2.4, 5.1, 5.5, M("jcap", 0x151515, { roughness: .5 }), -6.5, y, top + 5.6);
+  box(g, 13.5, 5.2, 6, M("xh", 0xf2f2ec, { roughness: .6 }), -2.65, 10.8, top + 3);        // 흰 5핀 (VCC·A·B·C·D) = 스테퍼 모터용 출력
+  for (let i = 0; i < 5; i++) cylZ(g, .32, 7, mat.silver(), -7.73 + i * 2.54, 10.8, top + 3.5, 6);
+  box(g, 5, 6, 2, mat.black(), .4, -9.6, top + 1);                                       // 5V 레귤레이터
   for (const sy of [1, -1]) for (let i = 0; i < 4; i++) box(g, 2.2, 3.6, 1.6, M("smd", 0x1b1b1b), 1.5 + i * 3.4, sy * 19.3, top + .8);   // 보호 다이오드 8
   box(g, 1.6, .8, .6, M("led_r", 0xff3030, { emissive: 0xff1010, emissiveIntensity: 1.2 }), -6, 2, top + .3);
   for (const y of [-18.5, 18.5]) { cylZ(g, 2.8, 1.6, M("nylon", 0xf0f0ea, { roughness: .6 }), 18.5, y, top + .8, 16); hexNut(g, 18.5, y, -1.2); }   // 흰 나일론 나사 (앞 2개)
@@ -543,7 +545,7 @@ function buildCar() {
   for (const y of [8, -8]) { add(cs, new THREE.CylinderGeometry(3.2, 3.2, 30, 6), mat.brass(), 0, y, 27, PI / 2, 0, 0); }
   part({ no: "2", name: "볼캐스터 + 서포트 2", spec: "볼 Ø11 · 서포트 30mm 로 판 밑면 42mm" }, [[cs, V3(0, 0, -40)]]);
   part({ no: "6·7", name: "18650 홀더 + 배터리 2", spec: "직렬 7.4V · 77×41×21 · 양면테이프" }, [[batteryHolder(car), V3(0, 0, 40)]]);
-  part({ no: "3", name: "L298N 모터 드라이버", spec: "초록 보드 · 방열판 앞 · 전원 3칸 단자·누름 스위치 뒤 · 모터 단자 양옆 · 흰 6핀 커넥터 가운데" }, [[l298n(car), V3(0, 0, 40)]]);
+  part({ no: "3", name: "L298N 모터 드라이버", spec: "초록 보드 · 방열판 앞 · 전원 3칸 단자·누름 스위치 뒤 · 모터 단자 양옆 · 가운데 2×4 핀 헤더 (ENA·ENB·INA~IND) · 흰 5핀은 안 씀" }, [[l298n(car), V3(0, 0, 40)]]);
   part({ no: "9", name: "MP1584 5V 강압", spec: "22×17 · 배터리 옆 · 7.4V → 5.0V (ESP32-CAM)" }, [[mp1584(car), V3(0, 25, 40)]]);
   part({ no: "키트", name: "Arduino Uno", spec: "68.6×53.3 · USB 뒤 · M3 나사 + 너트 2개" }, [[unoBoard(car), V3(0, 0, 140)]]);
   const esp = espCam(car), mount = camMount(car);
@@ -596,19 +598,19 @@ let showRec = true;
 // 배선 묶음: [부품 이름, 주문 no, 한 줄 설명, 배선표 줄들 [부터, 까지, 선]]
 const WIRING = [
   ["배선 ① 배터리 → L298N", "키트", "빨강·검정 2가닥 · 나사 단자", [
-    ["홀더 빨강(+)", "L298N 12V 단자", "빨강 (홀더 선 그대로)"], ["홀더 검정(−)", "L298N GND 단자", "검정 (홀더 선 그대로)"]]],
+    ["홀더 빨강(+)", "L298N VCC(12V) 단자", "빨강 (홀더 선 그대로)"], ["홀더 검정(−)", "L298N GND 단자", "검정 (홀더 선 그대로)"]]],
   ["배선 ② L298N → Uno 전원", "키트", "VIN·GND 2가닥 · 윗판 Ø12 구멍 통과", [
-    ["L298N 12V 단자 (①과 같은 칸)", "Uno 전원 헤더 VIN", "빨강 수-수 점퍼"], ["L298N GND 단자 (①과 같은 칸)", "Uno 전원 헤더 GND", "검정 수-수 점퍼"]]],
+    ["L298N VCC(12V) 단자 (①과 같은 칸)", "Uno 전원 헤더 VIN", "빨강 수-수 점퍼"], ["L298N GND 단자 (①과 같은 칸)", "Uno 전원 헤더 GND", "검정 수-수 점퍼"]]],
   ["배선 ③ L298N → MP1584 IN", "키트", "IN+·IN− 2가닥 · 납땜", [
-    ["L298N 12V 단자", "MP1584 IN+ (납땜)", "빨강"], ["L298N GND 단자", "MP1584 IN− (납땜)", "검정"]]],
+    ["L298N VCC(12V) 단자", "MP1584 IN+ (납땜)", "빨강"], ["L298N GND 단자", "MP1584 IN− (납땜)", "검정"]]],
   ["배선 ④ MP1584 OUT → ESP32-CAM", "키트", "5V·GND 2가닥 · 기둥 뒤로", [
     ["MP1584 OUT+ (납땜, 5.0V 맞춘 뒤)", "ESP32-CAM 5V 핀", "주황 수-암 점퍼"], ["MP1584 OUT− (납땜)", "ESP32-CAM GND 핀", "검정 수-암 점퍼"]]],
   ["배선 ⑤ 모터 → L298N OUT", "1", "모터당 2가닥 · 아래판 Ø8 구멍", [
-    ["왼쪽 모터 빨강", "L298N 왼쪽 파란 단자 · 뒤 칸", "모터 선"], ["왼쪽 모터 검정", "L298N 왼쪽 파란 단자 · 앞 칸", "모터 선"],
-    ["오른쪽 모터 검정", "L298N 오른쪽 파란 단자 · 뒤 칸", "모터 선"], ["오른쪽 모터 빨강", "L298N 오른쪽 파란 단자 · 앞 칸", "모터 선"]]],
+    ["왼쪽 모터 빨강", "L298N OUTB (왼쪽 단자 뒤 칸)", "모터 선"], ["왼쪽 모터 검정", "L298N OUTA (왼쪽 단자 앞 칸)", "모터 선"],
+    ["오른쪽 모터 검정", "L298N OUTD (오른쪽 단자 뒤 칸)", "모터 선"], ["오른쪽 모터 빨강", "L298N OUTC (오른쪽 단자 앞 칸)", "모터 선"]]],
   ["배선 ⑥ Uno → L298N 제어", "키트", "6가닥 · 암-암/수-암 점퍼", [
-    ["Uno D5", "L298N 흰 커넥터 ENA", "보라"], ["Uno D7", "L298N IN1", "초록"], ["Uno D8", "L298N IN2", "갈색"],
-    ["Uno D9", "L298N IN3", "연두"], ["Uno D10", "L298N IN4", "주황갈색"], ["Uno D6", "L298N 흰 커넥터 ENB", "연보라"]]],
+    ["Uno D5", "L298N ENA 핀 (캡 뺀 자리, 왼쪽 끝 핀)", "보라"], ["Uno D7", "L298N INA", "초록"], ["Uno D8", "L298N INB", "갈색"],
+    ["Uno D9", "L298N INC", "연두"], ["Uno D10", "L298N IND", "주황갈색"], ["Uno D6", "L298N ENB 핀 (캡 뺀 자리, 오른쪽 끝 핀)", "연보라"]]],
   ["배선 ⑦ Uno ↔ ESP32-CAM 통신", "키트", "2가닥 · D11 쪽은 분압 저항 경유", [
     ["ESP32-CAM GPIO14 (보냄)", "Uno D12 (받음)", "분홍 점퍼, 저항 없음"], ["Uno D11 (보냄, 5V)", "10kΩ → ESP32-CAM GPIO15 (받음, 3.3V)", "회색 점퍼"],
     ["ESP32-CAM GPIO15", "10kΩ → 10kΩ → GND", "분압 저항 (Uno 단계에서 이음)"]]],
@@ -623,13 +625,13 @@ function buildWires(mount) {
   const RED = 0xd8312b, BLK = 0x1c1c1c, ORG = 0xf08a1c, YEL = 0xe8b10f, GRY = 0x9aa0a6, PNK = 0xe377c2;
   const pt = v => [v.x, v.y, v.z];
   const g = WIRING.map(([name, no, spec]) => { const w = grp(wiresG); part({ no, name, spec }, [[w, V3(0, 0, 0)]]); return w; });
-  const TX = LX - 21.6, T12 = -1.08, TG = 4;             // 전원 단자 선 구멍 x · 12V 칸 y · GND 칸 y
+  const TX = LX - 21.6, T12 = 9.08, TG = 4;              // 전원 단자 선 구멍 x · VCC(12V) 칸 y (뒤에서 볼 때 왼쪽 끝) · GND 칸 y (가운데)
   const plug = (k, pin) => { dupont(g[k], pin.x, pin.y, pin.z - 6); return [pin.x, pin.y, pin.z + 6]; };
   const esp = n => { const e = espPin(n), a = e.clone().sub(U.clone().multiplyScalar(16)); return [e, a]; };   // 핀 · 핀 뒤 16mm (점퍼 꽂히는 방향)
 
   // ① 배터리 → L298N 12V·GND
-  route(g[0], [[-56, -4, 60], [-50, -4, 60], [-50, -4, top + 4], [-30, -4, top + 4], [-30, T12, top + 4], [TX, T12, top + 4]], RED);
-  route(g[0], [[-56, 4, 60], [-52, 4, 60], [-52, 4, top + 4], [TX, TG, top + 4]], BLK);
+  route(g[0], [[-56, 4, 60], [-50, 4, 60], [-50, 4, top + 4], [-30, 4, top + 4], [-30, T12, top + 4], [TX, T12, top + 4]], RED);
+  route(g[0], [[-56, -4, 60], [-52, -4, 60], [-52, -4, top + 4], [-28, -4, top + 4], [-28, TG, top + 4], [TX, TG, top + 4]], BLK);
 
   // ② L298N 12V·GND → 윗판 구멍 → Uno VIN·GND
   const vin = unoPin(PPIN.VIN, false), ugnd = unoPin(PPIN.GND2, false);
@@ -657,17 +659,17 @@ function buildWires(mount) {
   }
   // ⑤ 모터 → Ø8 구멍 → L298N 옆 단자 (왼쪽: 뒤 칸 빨강·앞 칸 검정, 오른쪽은 반대)
   for (const s of [1, -1]) {
-    route(g[4], [[-60.8, s * 52, WR + 4], [-61, s * 40, WR + 4], [-61, s * 40, top + 4], [-61, s * 29.5, top + 4], [LX - 9.46, s * 29.5, top + 4], [LX - 9.46, s * 21.6, top + 4]], s > 0 ? BLK : RED);
-    route(g[4], [[-60.8, s * 60, WR + 4], [-63, s * 60, WR + 4], [-63, s * 40, WR + 4], [-63, s * 40, top + 4], [-63, s * 27, top + 4], [LX - 14.54, s * 27, top + 4], [LX - 14.54, s * 21.6, top + 4]], s > 0 ? RED : BLK);
+    route(g[4], [[-60.8, s * 52, WR + 4], [-61, s * 40, WR + 4], [-61, s * 40, top + 4], [-61, s * 29.5, top + 4], [LX - 3.46, s * 29.5, top + 4], [LX - 3.46, s * 21.6, top + 4]], s > 0 ? BLK : RED);
+    route(g[4], [[-60.8, s * 60, WR + 4], [-63, s * 60, WR + 4], [-63, s * 40, WR + 4], [-63, s * 40, top + 4], [-63, s * 27, top + 4], [LX - 8.54, s * 27, top + 4], [LX - 8.54, s * 21.6, top + 4]], s > 0 ? RED : BLK);
   }
 
-  // ⑥ Uno D5 D7 D8 D9 D10 D6 → 흰 6핀 커넥터: 헤더 바깥으로 나란히 → 윗판 구멍 → 커넥터
+  // ⑥ Uno D5 D7 D8 D9 D10 D6 → 2×4 핀 헤더 ENA INA INB INC IND ENB: Uno 헤더 바깥으로 나란히 → 윗판 구멍 → 핀
   const jc = [0x8e44ad, 0x27ae60, 0x8d5524, 0x2ecc71, 0xa0522d, 0x9b59b6], rank = { 5: 0, 6: 1, 7: 2, 8: 3, 9: 4, 10: 5 };
   [5, 7, 8, 9, 10, 6].forEach((d, i) => {
-    const pin = unoPin(DPIN[d], true), r = rank[d], cx = LX - 13.85 + i * 2.54;
+    const pin = unoPin(DPIN[d], true), r = rank[d], cx = LX + (i % 5 ? -9 : -6.5), cy = [3.81, 3.81, 1.27, -1.27, -3.81, -3.81][i];
     const yl = 28 + 1.3 * r, xt = -36 + 1.3 * r, hy = [6.5, 9, 11.5][r >> 1], hx = r % 2 ? -17.4 : -20, zt = 104 + (r % 2) * 1.3, zd = 66 + 1.1 * r;
-    dupont(g[5], cx, 11, top + 2.5);
-    route(g[5], [plug(5, pin), [pin.x, pin.y, 104], [pin.x, yl, 104], [xt, yl, 104], [xt, hy, zt], [hx, hy, zt], [hx, hy, zd], [cx, hy, zd], [cx, 11, zd], [cx, 11, top + 14.5]], jc[i], .6, 2);
+    dupont(g[5], cx, cy, top + 2.5);
+    route(g[5], [plug(5, pin), [pin.x, pin.y, 104], [pin.x, yl, 104], [xt, yl, 104], [xt, hy, zt], [hx, hy, zt], [hx, hy, zd], [cx, hy, zd], [cx, cy, zd], [cx, cy, top + 14.5]], jc[i], .6, 2);
   });
 
   // ⑦ D12 ← GPIO14 (직접) · D11 → 10kΩ → GPIO15, 그 점에서 10kΩ+10kΩ → GND (분압)
@@ -1115,7 +1117,7 @@ const STEPS = [
   { t: "배터리 홀더", p: ["18650 홀더"], tools: "드라이버 · M3 볼트·너트",
     d: "홀더 바닥 구멍 2개에 M3 볼트를 넣어 아래판 뒤쪽에 너트로 고정 (볼트 머리가 홀더 안쪽에 오게, 배터리가 볼트에 닿지 않는지 확인). 빨강·검정 선이 앞(L298N 쪽)을 보게. 스위치는 OFF. 배터리는 마지막 시험 단계까지 넣지 않음." },
   { t: "L298N 달기", p: ["L298N"], tools: "드라이버 · 6mm 플라스틱 서포트 4개(15번)",
-    d: "① 플라스틱 서포트 6mm 4개를 아래판 L298N 구멍에 너트로 세움. ② L298N(초록 보드)을 얹고 나사 4개 (구멍이 안 맞으면 최소 대각선 2개 + 보드가 들리지 않는지 확인). 방향: 검정 방열판이 앞, 파란 3칸 전원 단자와 누름 스위치가 뒤, 파란 2칸 모터 단자가 양옆. 가운데에 검정 점퍼 캡과 흰 6핀 커넥터. ③ 점퍼 캡은 배선 ⑥ 에서 ENA·ENB 것만 뽑음 (5V EN 은 그대로) — 지금은 건드리지 않음." },
+    d: "① 플라스틱 서포트 6mm 4개를 아래판 L298N 구멍에 너트로 세움. ② L298N(초록 보드)을 얹고 나사 4개 (구멍이 안 맞으면 최소 대각선 2개 + 보드가 들리지 않는지 확인). 방향: 검정 방열판이 앞, 파란 3칸 전원 단자와 누름 스위치가 뒤, 파란 2칸 모터 단자가 양옆. 가운데에 검정 2×4 핀 헤더(점퍼 캡 2개 꽂힘)와 흰 5핀 커넥터(스테퍼 모터용 — 이 차에서는 안 씀). 전원 단자 옆 S1 은 전원 누름 스위치. ③ 점퍼 캡은 배선 ⑥ 에서 ENA·ENB 것만 뽑음 (5V EN 은 그대로) — 지금은 건드리지 않음." },
   { t: "MP1584 납땜 → 5.0V 맞추기", p: ["MP1584"], tools: "★ 인두기·납 · 테스터(21번) · 작은 일자 드라이버", hot: true, solder: "must", dir: [-.25, 1.3, -.8],
     d: "① 점퍼선 4개의 한쪽 커넥터를 잘라 피복을 5mm 벗기고 꼬아 둠. ② IN+ 빨강 · IN− 검정 · OUT+ 주황 · OUT− 검정을 구멍에 꽂고 뒷면에서 납땜 4곳 (구멍이 납으로 덮이면 됨, 옆 패드와 붙지 않게). ③ IN 을 배터리에 임시로 물리고 테스터 DC 20V 로 OUT+·OUT− 를 재며 파란 가변저항 나사를 조금씩 돌려 5.0V 에 맞춤 (처음엔 5V 보다 높게 나올 수 있음). ④ 배터리를 떼고 양면테이프로 배터리 홀더 옆에 붙임." },
   { t: "방향지시등 LED + 220Ω", p: ["방향지시등"], tools: "인두기(권장) 또는 절연테이프", solder: "rec", dir: [.15, 1.4, .45],
@@ -1129,7 +1131,7 @@ const STEPS = [
   { t: "Uno + 분압 저항", p: ["Arduino Uno", "분압 저항"], tools: "드라이버 · 인두기(권장)", solder: "rec", dir: [.5, 1.2, .5],
     d: "① Uno 를 플라스틱 서포트 6mm 로 윗판에 고정, USB·DC 잭이 뒤 (노트북 연결이 쉬움). ② 10kΩ 3개: 저항 A 한쪽 = D11 로 갈 선, 다른 쪽 = ESP32 GPIO15 로 갈 선. 그 GPIO15 쪽에 저항 B → 저항 C → GND 로 갈 선 (B·C 직렬 = 20k). ③ 이음 3곳 납땜 또는 꼬아서 테이프. 판에 양면테이프로 붙임." },
   { t: "배선 ① 배터리 → L298N", p: ["배선 ①"], tools: "작은 십자 드라이버", dir: [-.4, 1.3, .5],
-    d: "배터리 홀더 스위치 OFF 확인. L298N 뒤쪽 파란 3칸 단자 나사를 풀고 (칸 이름 12V·GND·5V 는 보드 글자로 확인) 홀더 빨강을 12V, 검정을 GND 칸에 끝까지 넣고 조임. 선을 살짝 당겨 빠지지 않는지 확인. ※ 12V 칸과 GND 칸에는 ②·③ 의 선도 같이 들어가므로 피복 끝을 서로 꼬아서 한 번에 넣으면 편함." },
+    d: "배터리 홀더 스위치 OFF 확인. L298N 뒤쪽 파란 3칸 단자 (뒤에서 볼 때 왼쪽부터 VCC · GND · 5V — 보드 글자로 확인) 나사를 풀고 홀더 빨강을 VCC(=12V 칸), 검정을 GND 칸에 끝까지 넣고 조임. 선을 살짝 당겨 빠지지 않는지 확인. ※ 12V 칸과 GND 칸에는 ②·③ 의 선도 같이 들어가므로 피복 끝을 서로 꼬아서 한 번에 넣으면 편함." },
   { t: "배선 ② L298N → Uno 전원", p: ["배선 ②"], tools: "드라이버 · 수-수 점퍼 2",
     d: "빨강 점퍼 한쪽 커넥터를 잘라 피복을 벗기고 L298N 12V 칸에, 반대쪽 핀을 Uno 전원 헤더 VIN 에. 검정은 GND 칸 → Uno 전원 헤더 GND (VIN 바로 옆). 두 선은 윗판 Ø12 구멍으로 통과. ※ 5V 핀에 꽂지 않도록 주의 — VIN 은 7~12V 입력." },
   { t: "배선 ③ L298N → MP1584 IN", p: ["배선 ③"], tools: "드라이버",
@@ -1139,7 +1141,7 @@ const STEPS = [
   { t: "배선 ⑤ 모터 → L298N OUT", p: ["배선 ⑤"], tools: "드라이버", dir: [.2, 1.2, .9],
     d: "판 아래에서 Ø8 구멍으로 올라온 모터선을 L298N 양옆 파란 2칸 단자에, 각자 자기 쪽으로: 왼쪽 모터 = 뒤 칸 빨강 · 앞 칸 검정, 오른쪽 모터 = 뒤 칸 검정 · 앞 칸 빨강 (두 모터가 마주 보고 붙어 있어 서로 반대). 나사를 꽉 조이고 살짝 당겨 확인. 남는 선은 바퀴에 닿지 않게 판 위 가운데로 모아 테이프·케이블타이로 고정. 시험 때 반대로 돌면 그 모터 두 선만 맞바꿈." },
   { t: "배선 ⑥ Uno → L298N 제어", p: ["배선 ⑥"], tools: "수-암 점퍼 6",
-    d: "L298N 가운데 흰 6핀 커넥터 (ENA · IN1 · IN2 · IN3 · IN4 · ENB) ← Uno D5 · D7 · D8 · D9 · D10 · D6. ※ 핀 순서는 보드에 인쇄된 글자를 보고 맞출 것 — 그림의 순서는 실물과 다를 수 있음. ENA·ENB 검정 점퍼 캡 2개는 뽑음 (5V EN 은 그대로). 선 6가닥을 Ø12 구멍으로 함께 내리고 케이블 타이나 테이프로 묶음." },
+    d: "L298N 가운데 검정 2×4 핀 헤더에 꽂음 (흰 5핀 커넥터가 아님 — 그건 스테퍼 모터용 출력). ① 앞줄의 검정 점퍼 캡 2개(ENA–5V, 5V–ENB)를 뽑음. ② 뒷줄 4핀 INA · INB · INC · IND ← Uno D7 · D8 · D9 · D10. ③ 앞줄 양 끝 핀 ENA ← D5, ENB ← D6 (가운데 5V 두 핀은 비워 둠 — 여기 꽂으면 안 됨). 점퍼선은 암 쪽을 핀에 꽂음. 선 6가닥을 Ø12 구멍으로 함께 내리고 케이블 타이나 테이프로 묶음." },
   { t: "배선 ⑦ Uno ↔ ESP32-CAM 통신", p: ["배선 ⑦"], tools: "점퍼 2 · 분압 저항(Uno 단계)", dir: [.4, 1.1, -.6],
     d: "ESP32-CAM GPIO14 → Uno D12 (저항 없이 바로). Uno D11 → 분압 저항 A → ESP32-CAM GPIO15, 저항 C 끝 → Uno GND. ESP32 는 3.3V 라 Uno 의 5V 신호를 그대로 넣으면 안 됨 — GPIO15 에서 재면 약 3.3V 여야 정상." },
   { t: "배선 ⑧ 방향지시등", p: ["배선 ⑧"], tools: "점퍼 · 테이프", dir: [.3, 1.4, .3],
@@ -1191,7 +1193,7 @@ function applyStep(animate = true) {
   $("bPrev").disabled = cur === 0; $("bNext").disabled = cur === ST().length - 1;
   parts.filter(mine).forEach(p => { const k = stepOf(p); p.objs.forEach(([o]) => o.visible = k <= cur); });
   wiresG.visible = true;
-  { const a = STEPS.findIndex(q => q.t.startsWith("모터에")), b = STEPS.findIndex(q => q.t.startsWith("배선 ⑤")); stubG.visible = tab === "car" && cur >= a && cur < b; }
+  { const a = STEPS.findIndex(q => q.t.startsWith("모터에")), b = STEPS.findIndex(q => q.t.startsWith("배선 ⑤")); stubG.visible = tab === "car" && cur >= a && cur < b; l298caps.visible = cur < STEPS.findIndex(q => q.t.startsWith("배선 ⑥")); }
   solderG.visible = !!st.solder || $("tSolder").getAttribute("aria-pressed") === "true"; showRec = st.solder !== "must";
   parts.forEach(p => p.objs.forEach(([o, v]) => place(o, v, 0)));      // 앞 단계 내려앉기 도중에 넘기면 부품이 떠 있는 채 남음 → 제자리로
   stepT0 = animate ? performance.now() : 0;
@@ -1205,7 +1207,7 @@ function applyStep(animate = true) {
 function setSteps(on) {
   stepMode = on; showCut(-1); $("stepCard").hidden = !on; $("explode").value = 0; $("explode").disabled = on; setExplode(0); select(null);
   if (on) { cur = 0; applyStep(); }
-  else { stubG.visible = false; parts.forEach(p => p.objs.forEach(([o]) => o.visible = true)); setExplode(0); solderG.visible = $("tSolder").getAttribute("aria-pressed") === "true"; showRec = true; view("iso"); }
+  else { stubG.visible = false; l298caps.visible = false; parts.forEach(p => p.objs.forEach(([o]) => o.visible = true)); setExplode(0); solderG.visible = $("tSolder").getAttribute("aria-pressed") === "true"; showRec = true; view("iso"); }
 }
 function animateStep() {
   if (!stepMode || !stepT0) return;
