@@ -1,4 +1,4 @@
-"""코스 노면 표시를 3D 조립 모형(docs/index.html)의 '코스' 탭 데이터로 내보냄 (sim.py 치수 그대로).
+"""코스(폼보드 9장 1차로) 노면 표시를 3D 조립 모형(docs/index.html)의 '코스' 탭 데이터로 내보냄 (sim.py 치수 그대로).
 
 python course3d.py → docs/index.html 의 /*COURSE*/ … /*END*/ 사이를 새 JSON 으로 바꿈.
 단위 cm, 기준 = 전체 도안 왼쪽 아래 모서리 (blueprint.py 와 같음).
@@ -11,7 +11,7 @@ import numpy as np
 
 import blueprint as bp
 import sim
-from sim import ACCEL_X, CORNER_R, LANE_HALF, PARK_ALLEY, PARK_BAY, RAMP, RH, XS, XWALK, YS
+from sim import ACCEL_X, CORNER_R, DIRS, FINISH_Y, PARK_ALLEY, PARK_BAY, RAMP, RH, SIG_DIRS, START_X, XS, XWALK, YS
 
 HTML = Path(__file__).parent / "docs" / "index.html"
 O = np.array((bp.X0, bp.Y0))
@@ -40,40 +40,33 @@ def export():
     lines = [{"c": "w" if color == sim.WHITE else "y", "w": cm(width),
               "p": [[cm(x), cm(y)] for x, y in rdp(np.asarray(pts, float) - O, 0.0005)]}
              for pts, width, color in sim.markings()]
-    arcs = corners(XS[0] - RH, YS[0] - RH, XS[2] + RH, YS[2] + RH, CORNER_R + RH, "w") + corners(XS[0], YS[0], XS[2], YS[2], CORNER_R, "y")
+    arcs = corners(XS[0] - RH, YS[0] - RH, XS[2] + RH, YS[2] + RH, CORNER_R + RH, "w")
     for i in (0, 1):
         for j in (0, 1):
             arcs += corners(XS[i] + RH, YS[j] + RH, XS[i + 1] - RH, YS[j + 1] - RH, CORNER_R - RH, "w")
     c = np.array((XS[1], YS[1]))
-    ay0, ay1, alen = PARK_ALLEY
-    bx0, bx1, bd = PARK_BAY
+    ax0, ax1, alen = PARK_ALLEY
+    by0, by1, bd = PARK_BAY
+    yt = YS[2] - RH
     x0, up, flat, hgt = RAMP
-    y_lane = YS[0] - LANE_HALF
-    pts = [("교차로 중심", *c, "노란 정차금지 44×44 (노랑 1.5cm), 빗금 7cm 간격"),
-           ("정지선 가운데 (서쪽으로 진입)", c[0] + RH + XWALK - .02, c[1] + LANE_HALF, "흰 4cm × 32, 세로"),
-           ("정지선 가운데 (동쪽으로 진입)", c[0] - RH - XWALK + .02, c[1] - LANE_HALF, "흰 4cm × 32, 세로"),
-           ("정지선 가운데 (남쪽으로 진입)", c[0] - LANE_HALF, c[1] + RH + XWALK - .02, "흰 4cm × 32, 가로"),
-           ("정지선 가운데 (북쪽으로 진입)", c[0] + LANE_HALF, c[1] - RH - XWALK + .02, "흰 4cm × 32, 가로")]
-    for name, a in (("서", (1, 0)), ("동", (-1, 0)), ("남", (0, 1)), ("북", (0, -1))):
-        a = np.array(a)
+    pts = [("교차로 중심", *c, "노란 정차금지 22×22 (노랑 1.5cm), 빗금 5.5cm 간격")]
+    for k, frm, horiz in ((SIG_DIRS[0], "동", False), (SIG_DIRS[1], "북", True)):       # 교차로에 들어오는 두 방향만
+        a = np.array(DIRS[k])
         n = np.array((a[1], -a[0]))
-        s = c - a * (RH + .02) + n * (-RH + .035)
-        pts.append((f"횡단보도 {name}쪽 첫 줄 (교차로 쪽 끝)", *s, "흰 3.5cm × 15, 7cm 간격 9줄 (교차로 반대쪽으로 15cm)"))
-        dc = c - a * (RH + XWALK + .35) + n * LANE_HALF
-        pts.append((f"마름모 중심 ({name}쪽)", *dc, "12 × 7.2 마름모, 흰 1.2cm"))
-    pts += [*[(f"신호등 기둥 {n}", c[0] + sx * (RH + .1), c[1] + sy * (RH + .1), "높이 33, 받침 10×10")
-              for n, sx, sy in (("북동", 1, 1), ("북서", -1, 1), ("남서", -1, -1), ("남동", 1, -1))],
-            ("직각주차 통로 왼쪽 아래", XS[0] + RH, ay0, f"통로 {cm(alen):g}×{cm(ay1 - ay0):g}, 노랑 2cm"),
-            ("주차칸 왼쪽 아래", bx0, ay1, f"칸 {cm(bx1 - bx0):g}×{cm(bd):g}, 노랑 2cm"),
-            ("주차 확인선 왼쪽 끝", bx0, ay1 + bd * .7, "흰 3cm × 30, 가로"),
+        pts += [(f"정지선 가운데 ({frm}쪽에서 진입)", *(c - a * (RH + XWALK - .02)), f"흰 4cm × {cm(2 * RH):g}, {'가로' if horiz else '세로'}"),
+                (f"횡단보도 {frm}쪽 첫 줄 (교차로 쪽 끝)", *(c - a * (RH + .02) + n * (-RH + .035)), "흰 3.5cm × 15, 7cm 간격 5줄 (교차로 반대쪽으로 15cm)"),
+                (f"마름모 중심 ({frm}쪽)", *(c - a * (RH + XWALK + .10)), "10 × 6 마름모, 흰 1.2cm"),
+                (f"신호등 기둥 ({frm}쪽에서 오는 차가 봄)", *(c + a * (RH + .1) - n * (RH + .1)), "높이 33, 받침 10×10, 팔 26 이 길 가운데 위로")]
+    pts += [("주차 통로 왼쪽 아래", ax0, yt - alen, f"통로 {cm(ax1 - ax0):g}×{cm(alen):g} (위 길에서 남쪽으로), 노랑 2cm"),
+            ("주차칸 왼쪽 아래", ax1, by0, f"칸 깊이 {cm(bd):g} × 폭 {cm(by1 - by0):g} (통로 동쪽), 노랑 2cm"),
+            ("주차 확인선 아래 끝", ax1 + bd * .7, by0, f"흰 3cm × {cm(by1 - by0):g}, 세로"),
             ("경사로 판 왼쪽 아래 모서리", x0, YS[0] - RH - .02, f"판 {cm(2 * up + flat):g}×{cm(2 * RH + .04):g}, 높이 {hgt * 100:g}"),
-            ("경사로 정지선 아래 끝", x0 + up + flat / 2, YS[0] - RH, "흰 4cm × 32, 세로 (경사로 평지 위)"),
-            ("출발선 아래 끝", 1.0, YS[0] - RH, "흰 4cm × 32, 세로"),
-            ("직진 화살표 꼬리", 1.25, y_lane, "흰 2.5cm, 길이 30 (오른쪽으로), 머리 8×5"),
-            ("도착선 왼쪽 끝", XS[0] - RH, 1.2, "흰 4cm × 32, 가로"),
-            ("⑤ 가속 구간 시작 (서쪽으로 달림)", ACCEL_X[1], YS[2] + LANE_HALF, "구간 표시만 (테이프 없음)"),
-            ("⑤ 가속 구간 끝", ACCEL_X[0], YS[2] + LANE_HALF, "테이프 없음"),
-            ("Arduino 제어함 (남서 기둥 옆)", XS[1] - RH - .15, YS[1] - RH - .13, "8×6")]
+            ("경사로 정지선 아래 끝", x0 + up + flat / 2, YS[0] - RH, f"흰 4cm × {cm(2 * RH):g}, 세로 (경사로 평지 위)"),
+            ("출발선 아래 끝", START_X, YS[0] - RH, f"흰 4cm × {cm(2 * RH):g}, 세로"),
+            ("직진 화살표 꼬리", 0.72, YS[0], "흰 2.5cm, 길이 20 (오른쪽으로), 머리 6×4"),
+            ("도착선 왼쪽 끝", XS[0] - RH, FINISH_Y, f"흰 4cm × {cm(2 * RH):g}, 가로"),
+            ("⑤ 가속 구간 시작 (서쪽으로 달림)", ACCEL_X[1], YS[2], "구간 표시만 (테이프 없음)"),
+            ("⑤ 가속 구간 끝", ACCEL_X[0], YS[2], "테이프 없음")]
     return {"gx": [cm(v - O[0]) for v in bp.GX], "gy": [cm(v - O[1]) for v in bp.GY], "lines": lines, "arcs": arcs,
             "pts": [[n, cm(x - O[0]), cm(y - O[1]), memo] for n, x, y, memo in pts],
             "ramp": [cm(x0 - O[0]), cm(YS[0] - RH - .02 - O[1]), cm(up), cm(flat), cm(hgt), cm(2 * RH + .04)]}

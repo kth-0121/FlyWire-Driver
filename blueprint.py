@@ -16,7 +16,7 @@ from sim import ACCEL_X, CORNER_R, DIRS, LANE_HALF, PARK_ALLEY, PARK_BAY, RAMP, 
 
 plt.rcParams["font.family"] = ["Malgun Gothic", "sans-serif"]
 OUT = Path(__file__).parent / "blueprint"
-MARGIN = 0.05                                             # 바깥 테두리선 밖 여유
+MARGIN = 0.04                                             # 바깥 테두리선 밖 여유 (폼보드 9장 = 2.7 × 1.8 m 에 딱 맞음)
 X0, X1 = XS[0] - RH - MARGIN, XS[2] + RH + MARGIN
 Y0, Y1 = YS[0] - RH - MARGIN, YS[2] + RH + MARGIN
 NX, NY = 3, 3                                             # 조각 나눔 (가로 × 세로)
