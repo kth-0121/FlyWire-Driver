@@ -15,7 +15,7 @@ const int LAMP_L = 2, LAMP_R = 3;         // 방향지시등 (각 핀에 앞·�
 SoftwareSerial cam(12, 11);               // 받는 핀 D12, 보내는 핀 D11
 
 // ── 실물에 맞춰 고치는 값
-const int DIR_L = 1, DIR_R = 1;           // "앞으로" 인데 거꾸로 도는 바퀴는 -1 (선을 바꿔 꽂는 대신)
+const int DIR_L = -1, DIR_R = -1;         // "앞으로" 인데 거꾸로 도는 바퀴는 -1 (선을 바꿔 꽂는 대신). 실물 시험: 둘 다 반대였음
 const float TRIM_L = 1.0, TRIM_R = 1.0;   // 직진이 한쪽으로 휘면 빠른 쪽을 0.9 처럼 줄임
 const int MIN_PWM = 60;                   // 이보다 약하면 모터가 소리만 나고 안 돎 → 0 이 아닌 명령은 최소 이만큼
 const unsigned long TIMEOUT_MS = 500, BLINK_MS = 350;
