@@ -80,7 +80,7 @@ canvas#c { display: block; width: 100%; height: 100%; }
   <aside id="panel">
     <header>
       <h1>FlyDrive 조립 모형</h1>
-      <div class="sub">주문서 부품을 실제 크기(mm)로 조립한 모형. 부품을 누르면 그 부품만 보이고, 노란 번호는 주문서 no 입니다.</div>
+      <div class="sub">주문서 부품을 실제 크기(mm)로 조립한 모형. 부품을 누르면 그 부품만 보이고, 노란 번호는 주문서 no 입니다. <b>카메라·방향지시등 없는 버전</b> (바퀴 · L298N · Uno · 배터리).</div>
       <a href="https://kth-0121.github.io/FlyWire-Driver/print_a4.pdf" target="_blank" rel="noopener" style="color:var(--hl);font-size:12.5px">출력용 1:1 도안 PDF (A4 가로 · 실제 크기 100% 로 인쇄)</a>
     </header>
     <div class="tabs" role="tablist">
@@ -1149,6 +1149,25 @@ const STEPS = [
   { t: "시험", p: [], tools: "테스터 · 노트북",
     d: "① 배터리 넣기 전 테스터 저항(Ω)/통전 모드로 L298N 12V 칸 ↔ GND 칸이 붙어 있지 않은지(합선) 확인. ② 18650 2개를 +/− 방향 맞게 넣고 스위치 ON → Uno·L298N 빨간 LED 켜짐, ESP32-CAM 5V 핀 5.0V. ③ 바퀴를 들고 앞으로 명령 → 두 바퀴가 앞으로 돌면 OK (반대면 그 모터 OUT 두 선 맞바꿈). ④ 깜빡이 좌·우·비상, ESP32-CAM 영상 확인. 끝나면 스위치 OFF." },
 ];
+// ── 카메라 없는 버전 (실물: ESP32-CAM 고장, 방향지시등 생략). NO_CAM = false 로 바꾸면 원래 설명서
+const NO_CAM = true, OMIT = NO_CAM ? ["ESP32-CAM", "카메라 기둥", "MP1584", "분압 저항", "방향지시등", "배선 ③", "배선 ④", "배선 ⑦", "배선 ⑧"] : [];
+const omitted = n => OMIT.some(o => n.startsWith(o));
+if (NO_CAM) {
+  for (let i = STEPS.length - 1; i >= 0; i--) { const st = STEPS[i];
+    if (st.p.length && st.p.every(omitted)) STEPS.splice(i, 1); else st.p = st.p.filter(n => !omitted(n)); }
+  const fix = (t, o) => Object.assign(STEPS.find(st => st.t.startsWith(t)), o);
+  fix("윗판 · 카메라", { t: "윗판 자르기", tools: "커터칼 · 쇠자 · 송곳 · 드릴 3mm·12mm(또는 3mm→8mm→칼로 넓힘) · 사포",
+    d: "① 윗판 145×100: 아래판과 같은 방법으로 자르고, Uno 구멍 4개 Ø3.2 · 서포트 4개 Ø3.2 · 배선 구멍 Ø12 를 뚫음 (12mm 날이 없으면 8mm 로 뚫고 칼로 둥글게 넓혀 사포). Uno 구멍은 Uno 를 대보고 맞으면 뚫기. ※ 카메라 없는 버전: 그림에 보이는 기둥 · 카메라판 · 쐐기 · 받침은 자르지 않음." });
+  fix("아래판 구멍", { d: STEPS.find(st => st.t.startsWith("아래판 구멍")).d + " ※ 이 버전은 방향지시등이 없어 네 모서리 LED 구멍(Ø5)은 안 뚫어도 됨." });
+  fix("Uno + 분압", { t: "Uno 달기", tools: "드라이버", solder: undefined,
+    d: "① Uno 를 윗판 구멍 4개에 맞춰 얹고 M3 나사·너트로 고정 (구멍이 안 맞으면 대각선 2개만). USB 단자가 뒤쪽을 보게. ② 전선은 다음 단계부터 꽂음." });
+  fix("시험", { tools: "테스터 · 노트북 · USB 케이블",
+    d: "① 배터리 넣기 전 테스터 통전 모드로 L298N VCC 칸 ↔ GND 칸이 붙어 있지 않은지(합선) 확인. ② 18650 2개를 +/− 방향 맞게 넣고 홀더 스위치 ON, L298N 의 S1 누름 → L298N·Uno 불 켜짐. ③ 차를 상자에 올려 바퀴를 띄우고 Uno 를 USB 로 노트북에 연결 (arduino/car/car.ino 올린 상태). 시리얼 모니터 9600 · '새 줄' 에서 t 입력 → 왼쪽 바퀴 앞으로 → 오른쪽 바퀴 앞으로 → 둘 다 뒤로. ④ 거꾸로 도는 바퀴는 car.ino 의 DIR_L · DIR_R 을 -1 로 바꿔 다시 올림. 안 돌면: 배터리 전압(VCC–GND 7~8.4V) · ENA/ENB 선 · Uno GND ↔ L298N GND 확인. ⑤ '150 150 0' 직진, '0 0 0' 정지. 끝나면 스위치 OFF." });
+}
+function dropOmitted() {               // 빠진 부품은 숨기고 목록에서도 뺌 (마우스·단계·분해에 안 걸리게)
+  for (let i = parts.length - 1; i >= 0; i--) if (!parts[i].tab && omitted(parts[i].name)) { parts[i].objs.forEach(([o]) => o.visible = false); parts.splice(i, 1); }
+  if (NO_CAM) ["tPip", "tSolder", "bLeft", "bRight", "bHaz"].forEach(id => $(id).hidden = true);
+}
 const SIG_STEPS = [
   { t: "재료 · 도구 준비 (등 4개 분)", p: ["바닥 판"], cut: 3, dims: [["기둥 띠", "6 × 33 cm · 칼집 1.5 · 3 · 4.5"], ["팔 띠", "6 × 26 cm · 칼집 1.5 · 3 · 4.5"], ["등 머리 앞판 · 뒤판", "13.6 × 3.2 cm 각 1장"], ["등 머리 위판 · 아래판", "13.6 × 1.4 cm 각 1장"], ["등 머리 옆판", "2.6 × 1.4 cm 2장"], ["× 4", "신호등 4개 → 위 조각을 4벌"]], tools: "커터칼 · 쇠자 · 연필 · 우드락 본드(23) · 검정 절연테이프(19) · 송곳",
     d: "화면 도면 = 등 1개를 만들 때 보드롱에서 자를 조각 전체 (숫자는 cm, 아래 표와 같음). 교차로 ④ 에 신호등 4개 (동서 2 · 남북 2) 를 세움. 등 하나 = LED 빨강 1 · 노랑 1 · 초록 2 (그중 1개는 좌회전 화살표). 전체 = 빨강 4(10번) · 노랑 4(11번) · 초록 8(12번) · 220Ω 16개(13번) · 남는 Arduino Uno 1 · 브레드보드 1 · 점퍼선. 폼보드는 코스에 쓰고 남은 보드롱(22번) 2장이면 충분. 화면 모형은 등 1개만 보여 줌 — 아래 단계를 4번 반복 (Uno·브레드보드는 1번만)." },
@@ -1178,7 +1197,7 @@ const ST = () => tab === "sig" ? SIG_STEPS : STEPS, mine = p => (p.tab || "car")
 function stepOf(p) { const i = ST().findIndex(s => s.p.some(n => p.name.startsWith(n))); return i < 0 ? 0 : i; }
 const wRows = (rows, check) => rows.map(([f, t, c]) => `<tr>${check ? "<td><input type=checkbox aria-label=연결함></td>" : ""}<td>${f} → ${t}</td><td>${c}</td></tr>`).join("");
 function fillWireTable() {
-  $("wtAll").innerHTML = WIRING.map(([n, , , rows]) => `<tr><th colspan=3>${n}</th></tr>` + wRows(rows, true)).join("") +
+  $("wtAll").innerHTML = WIRING.filter(w => !omitted(w[0])).map(([n, , , rows]) => `<tr><th colspan=3>${n}</th></tr>` + wRows(rows, true)).join("") +
     "<tr><td colspan=3>모든 GND(배터리 −, L298N, Uno, MP1584, ESP32-CAM, LED) 가 한 점으로 이어지는지 테스터로 확인.</td></tr>";
   $("wtAll").querySelectorAll("tr").forEach(r => r.onclick = e => { const c = r.querySelector("input"); if (c && e.target !== c) c.checked = !c.checked; });
 }
@@ -1308,7 +1327,7 @@ function loop() {
     $("phase").textContent = cycling ? `${st[2]} · ${Math.ceil(PH[i][0] - t)}초` : "꺼짐"; }
   const w = stage.clientWidth, h = stage.clientHeight;
   renderer.setViewport(0, 0, w, h); renderer.setScissorTest(false); renderer.render(scene, camera);
-  const pip = tab === "car" && !cutG.visible && $("tPip").getAttribute("aria-pressed") === "true" && $("explode").value == 0;
+  const pip = !NO_CAM && tab === "car" && !cutG.visible && $("tPip").getAttribute("aria-pressed") === "true" && $("explode").value == 0;
   $("pipLabel").hidden = !pip;
   if (pip) { const pw = Math.round(Math.min(260, w * .36)), ph = Math.round(pw * .75);
     updateEspCam(); renderer.setScissorTest(true); renderer.setViewport(w - pw - 14, 14, pw, ph); renderer.setScissor(w - pw - 14, 14, pw, ph);
@@ -1317,7 +1336,7 @@ function loop() {
 
 (async () => {
   try { await Promise.all([document.fonts.load('600 12px "IBM Plex Mono"'), document.fonts.load('700 12px "IBM Plex Sans KR"')]); } catch (e) {}
-  buildCar(); buildCut(); buildSigCut(); buildSignal(); buildCourse(); finishParts(); fillWireTable();
+  buildCar(); buildCut(); buildSigCut(); buildSignal(); buildCourse(); dropOmitted(); finishParts(); fillWireTable();
   car.traverse(o => { if (o.isMesh) o.castShadow = o.receiveShadow = true; });
   resize(); renderList();
   camera.position.copy(carCenter()).add(VIEWS.iso.clone().normalize().multiplyScalar(520)); controls.target.copy(carCenter());

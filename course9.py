@@ -1,4 +1,4 @@
-"""폼보드 9장(60×90, 3×3 = 270×180 cm) 코스 도안 — 원래 코스 형식(출발·①경사로·②직선·③직각주차·④신호 교차로·⑤가속·도착) 그대로, 길만 일방통행 1차로.
+"""폼보드 9장(60×90, 3×3 = 270×180 cm) 코스 도안 — 원래 코스 형식(출발·①경사로·②직선·③직각주차·④신호 교차로·⑤가속·도착) 과 주행 순서 그대로, 길만 1차로 (길에 정해진 방향 없음).
 
 python course9.py → blueprint/코스9_도안.png · .pdf.  단위 cm, 기준 = 전체 왼쪽 아래 모서리.
 길 = 폭 32cm 1차로 (차 폭 19), 양쪽 가장자리 흰 테이프 2cm, 중앙선 없음.
@@ -20,10 +20,10 @@ XWALK = 25                               # 교차로 앞 정지선 + 횡단보�
 RAMP = (143, 24, 28, 3.6)                # 시작 x, 오르막 길이, 평지 길이, 높이 (경사 15%) — 아래 길 오른쪽 구간
 ALLEY = (92, 122, 64)                    # 주차 통로: 아래 y, 위 y, 길이 (왼쪽 길에서 동쪽으로)
 BAY = (61, 91, 22)                       # 주차칸: 왼쪽 x, 오른쪽 x, 깊이 (통로 북쪽)
-START_X, FINISH_Y, ACCEL = 60, 54, (222, 150)
-# 주행 순서 (길 중심선 꼭짓점). 모든 길은 한 방향: 바깥 순환 반시계, 가운데 가로길 → 동쪽, 가운데 세로길 ↓ 남쪽
-ROUTE = [(START_X, 20), (250, 20), (250, 160), (20, 160), (20, 107), (76, 107), (20, 107), (20, 76), (250, 76), (250, 160),
-         (124, 160), (124, 76), (250, 76), (250, 160), (20, 160), (20, FINISH_Y)]
+START_X, FINISH_Y, ACCEL = 60, 54, (222, 90)
+# 주행 순서 = 원래 코스와 같음 (길 중심선 꼭짓점). 길 자체에는 방향이 없고, 차 한 대가 이 순서로 지나감
+ROUTE = [(START_X, 20), (250, 20), (250, 76), (20, 76), (20, 107), (76, 107), (20, 107), (20, 160), (124, 160), (124, 76),
+         (250, 76), (250, 160), (20, 160), (20, FINISH_Y)]
 
 
 def rrect(ax, x0, y0, x1, y1, r, **kw):
@@ -56,18 +56,18 @@ def main():
         ax.plot([x, x], [M, M + LANE], color="#ffcf8a", lw=1, ls="--")
     ax.plot([rx + up + flat / 2] * 2, [M, M + LANE], color="white", lw=4)
     ax.text(rx + up + flat / 2, M + LANE + 2, f"① 경사로 x {rx}~{rx + 2 * up + flat}: 오르막 {up} · 평지 {flat} (정지선) · 내리막 {up}, 높이 {hgt}", color="#ffcf8a", fontsize=8.5, ha="center")
-    # ④ 교차로: 서쪽에서 들어옴(1회차 직진), 북쪽에서 들어옴(2회차 좌회전) → 정지선·횡단보도는 그 두 곳만
+    # ④ 교차로: 1회차 동쪽에서 들어와 직진, 2회차 북쪽에서 들어와 좌회전 → 정지선·횡단보도·신호등은 그 두 곳만
     cx, cy = XS[1], YS[1]
     ax.add_patch(Rectangle((cx - 11, cy - 11), 22, 22, fc="none", ec="#f2b800", lw=1.5))
-    ax.plot([cx - HL - XWALK + 2] * 2, [cy - HL, cy + HL], color="white", lw=4)
+    ax.plot([cx + HL + XWALK - 2] * 2, [cy - HL, cy + HL], color="white", lw=4)
     ax.plot([cx - HL, cx + HL], [cy + HL + XWALK - 2] * 2, color="white", lw=4)
     for o in (-12, -6, 0, 6, 12):
-        ax.plot([cx - HL - 16, cx - HL - 3], [cy + o] * 2, color="white", lw=3)
+        ax.plot([cx + HL + 3, cx + HL + 16], [cy + o] * 2, color="white", lw=3)
         ax.plot([cx + o] * 2, [cy + HL + 3, cy + HL + 16], color="white", lw=3)
-    for (px, py), t in (((cx + HL + 7, cy - HL - 7), "신호등 A\n(동쪽으로 가는 차)"), ((cx - HL - 7, cy - HL - 7), "신호등 B\n(남쪽으로 가는 차)")):
+    for (px, py), t, va in (((cx + HL + 7, cy + HL + 7), "신호등 A (동쪽에서 오는 차가 봄)", "bottom"), ((cx - HL - 7, cy - HL - 7), "신호등 B\n(북쪽에서 오는 차가 봄)", "top")):
         ax.plot(px, py, "s", color="#ff5252", ms=9)
-        ax.text(px, py - 5, t, color="#ff9c9c", fontsize=7.5, ha="center", va="top")
-    ax.text(cx + HL + 3, cy + HL + 3, f"④ 교차로 ({cx}, {cy})\n정지선 x = {cx - HL - XWALK + 2:g}, y = {cy + HL + XWALK - 2:g}", color="white", fontsize=8.5)
+        ax.text(px + (4 if va == "bottom" else 0), py + (3 if va == "bottom" else -5), t, color="#ff9c9c", fontsize=7.5, ha="left" if va == "bottom" else "center", va=va)
+    ax.text(cx + HL + 3, cy - HL - 3, f"④ 교차로 ({cx}, {cy}) · 정지선 x = {cx + HL + XWALK - 2:g}, y = {cy + HL + XWALK - 2:g}", color="white", fontsize=8.5, va="top")
     # 출발선 · 도착선 · ⑤ 가속
     ax.plot([START_X] * 2, [M, M + LANE], color="white", lw=4)
     ax.text(START_X, M + LANE + 2, f"출발선 x = {START_X}", color="white", fontsize=8.5, ha="center")
@@ -76,12 +76,6 @@ def main():
     ax.add_patch(Rectangle((ACCEL[1], H - M - LANE), ACCEL[0] - ACCEL[1], LANE, fc="#35c2ff", alpha=.25, ec="none"))
     ax.text(sum(ACCEL) / 2, YS[2] + 8, f"⑤ 가속 x {ACCEL[0]} → {ACCEL[1]}", color="#9fe3ff", fontsize=8.5, ha="center")
     ax.text(XS[2] - 3, 105, "② 직선", color="white", fontsize=8.5, ha="right")
-    # 진행 방향 (구간마다 화살표 하나)
-    ar = dict(arrowstyle="-|>", color="#ffd54a", lw=2, mutation_scale=18)
-    for (xa, ya), (xb, yb) in (((84, 20), (104, 20)), ((226, 20), (236, 20)), ((250, 40), (250, 58)), ((250, 110), (250, 130)), ((200, 160), (180, 160)),
-                               ((84, 160), (64, 160)), ((20, 140), (20, 126)), ((20, 70), (20, 60)), ((50, 76), (70, 76)), ((180, 76), (200, 76)),
-                               ((124, 140), (124, 124)), ((124, 56), (124, 42)), ((42, 107), (56, 107))):
-        ax.annotate("", (xb, yb), (xa, ya), arrowprops=ar)
     for i in (1, 2):                                                                                 # 폼보드 이음매
         ax.plot([i * BW] * 2, [0, H], color="#35c2ff", lw=.8, ls=":")
         ax.plot([0, W], [i * BH] * 2, color="#35c2ff", lw=.8, ls=":")
@@ -92,10 +86,10 @@ def main():
         ax.text(x, -4, f"길 중심 x = {x}", fontsize=9, ha="center", va="top")
     for y in YS:
         ax.text(-3, y, f"y = {y}", fontsize=9, ha="right", va="center")
-    ax.text(W / 2, H + 17, f"일방통행 코스 — 폼보드 60×90 9장 = {W} × {H} cm (원래 과제 ①~⑤ 유지)", fontsize=16, weight="bold", ha="center")
+    ax.text(W / 2, H + 17, f"1차로 코스 — 폼보드 60×90 9장 = {W} × {H} cm (원래 과제·주행 순서 유지)", fontsize=16, weight="bold", ha="center")
     ax.text(W / 2, H + 4, f"길 폭 {LANE} (차 폭 19) · 흰 테이프 2 cm · 바깥 테두리 = 가장자리에서 {M}, 모퉁이 R{RO:g} · 섬 모퉁이 R{RB:g} · 점선 = 폼보드 이음매\n"
-            "주행 순서: 출발 → ①경사로 → ②오른쪽 길 북쪽으로 → ⑤위 길 가속 → 왼쪽 길 남쪽으로 → ③직각주차(후진) → 가운데 길 동쪽으로 → ④교차로 직진(신호 A)\n"
-            "→ 오른쪽 길 → 위 길 → 가운데 세로길 남쪽으로 → ④교차로 좌회전(신호 B) → 오른쪽 길 → 위 길 → 왼쪽 길 → 도착", fontsize=9.5, ha="center", linespacing=1.5)
+            "주행 순서 (원래와 같음): 출발 → ①경사로 → 좌회전 → ②오른쪽 길 북쪽으로 → 좌회전 → ④교차로 직진(신호 A) → 서쪽 끝에서 우회전 → ③직각주차(후진 주차·출차)\n"
+            "→ 우회전(위 길 동쪽으로) → 우회전(가운데 세로길 남쪽으로) → ④교차로 좌회전(신호 B) → 좌회전(오른쪽 길) → 좌회전 → ⑤위 길 가속 → 좌회전(왼쪽 길) → 도착", fontsize=9.5, ha="center", linespacing=1.5)
     ax.set(xlim=(-22, W + 6), ylim=(-11, H + 24), aspect="equal")
     ax.set_xticks(range(0, W + 1, 30))
     ax.set_yticks(range(0, H + 1, 30))
