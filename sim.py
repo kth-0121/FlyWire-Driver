@@ -10,37 +10,43 @@ import time
 import mujoco
 import numpy as np
 
-# --- 코스: 격자형 시험장, 왕복 2차로 (우측통행). 차로 폭 : 차 폭 = 실제 시험장 비율(약 0.57) ---
-LANE_W = 0.32            # 차로 폭
+# --- 코스: 격자형 시험장을 폼보드 60×90 9장(2.7 × 1.8 m)에 맞춘 1차로 판. 과제·주행 순서는 원래 양방향 코스와 같음 ---
+# 길에는 정해진 방향이 없고 (차 한 대가 ROUTE 순서로 지나감) 중앙선도 없음. 도안: course9.py
+LANE_W = 0.32            # 길 폭 = 차로 폭 (차 폭 19cm)
 LANE_HALF = LANE_W / 2
-RH = LANE_W              # 도로 반폭 (2차로)
-CORNER_R = 0.5           # 회전 구간 도로 중심선 반경
-XS = (0.5, 2.55, 5.0)    # 세로 도로 x: 좌 / 중앙 / 우
-YS = (0.5, 2.05, 3.9)    # 가로 도로 y: 하 / 중앙 / 상
+RH = LANE_HALF           # 길 반폭 (1차로)
+LANE_OFF = 0.0           # 주행선이 길 중심에서 오른쪽으로 비키는 거리 (양방향 2차로면 LANE_HALF)
+CORNER_R = 0.28          # 회전 구간 길 중심선 반경
+XS = (0.20, 1.24, 2.50)  # 세로길 x: 좌 / 중앙 / 우
+YS = (0.20, 0.76, 1.60)  # 가로길 y: 하 / 중앙 / 상
 XWALK = 0.25             # 교차로 앞 횡단보도 + 정지선 구간 길이
-RAMP = (3.25, 0.45, 0.3, 0.0675)          # 경사로: 시작 x, 오르막 길이, 평지 길이, 높이 (경사 15%)
-# 직각주차: 좌측 도로에서 동쪽으로 들어가는 막다른 통로 + 통로 북쪽의 주차칸. 후진 주차 후 전진 출차.
-PARK_ALLEY = (2.6, 3.1, 1.1)              # 통로: 남쪽 y, 북쪽 y, 길이
-PARK_BAY = (1.2, 1.5, 0.32)               # 주차칸: 서쪽 x, 동쪽 x, 깊이
-PARK_X, ALLEY_Y = 1.35, 2.85              # 주차칸 중심 x, 통로 중심 y
-PARK_Y = 3.25                             # 주차 완료 때 바퀴축 y (차 앞머리 통로 밖, 뒤는 칸 안)
+RAMP = (1.43, 0.24, 0.28, 0.036)          # 경사로: 시작 x, 오르막 길이, 평지 길이, 높이 (경사 15%)
+# 직각주차: 위 길에서 남쪽으로 들어가는 막다른 통로 + 통로 동쪽의 주차칸. 제자리 회전 → 후진 주차 → 전진 출차.
+# (차가 제자리에서 돌려면 폭 36cm 가 필요해서, 좌상단 블록 안쪽에 남북 방향으로 둠)
+PARK_ALLEY = (0.45, 0.85, 0.50)           # 통로: 서쪽 x, 동쪽 x, 길이 (위 길 가장자리에서 남쪽으로)
+PARK_BAY = (0.99, 1.29, 0.22)             # 주차칸: 남쪽 y, 북쪽 y, 깊이 (통로 동쪽 변에서)
+PARK_X, PARK_Y = 0.65, 1.14               # 통로 중심 x, 주차칸 중심 y
+PARK_IN = PARK_ALLEY[1] + 0.06            # 주차 완료 때 바퀴축 x (차 앞머리까지 칸 안)
+START_X, FINISH_Y = 0.60, 0.50
+SIG_DIRS = (1, 3)        # 신호등이 있는 진행 방향 (DIRS 번호): 서쪽으로 가는 차, 남쪽으로 가는 차 — 교차로에 들어오는 두 방향뿐
 # 주행 경로 = 구간 목록 (종류, 꼭짓점):
-#   "road": 도로 중심선 꼭짓점, 실제 주행선은 오른쪽 차로로 자동 이동, 90도 회전은 원호
-#   "rev" / "fwd": 주차용 직선 후진 / 전진 (꼭짓점 = 바퀴축 위치). 구간 사이 방향 전환은 제자리 회전
-# 출발 → ①경사로 → 좌회전 → ②우측 북상 → 좌회전 → ④교차로 직진 → 서진 → 우회전(북)
-# → ③직각주차 (통로 진입, 후진 주차, 전진 출차) → 우회전 → 우회전(좌상단) → 우회전(중앙 남하)
+#   "road": 길 중심선 꼭짓점, 90도 회전은 원호
+#   "rev" / "fwd": 직선 후진 / 전진 (꼭짓점 = 바퀴축 위치). 구간 사이 방향 전환은 제자리 회전
+# 출발 → ①경사로 → 좌회전 → ②우측 북상 → 좌회전 → ④교차로 직진 → 서진 → 우회전(북) → 우회전(상단 동진)
+# → ③직각주차 (통로 진입, 후진 주차, 전진 출차) → 상단 동진 → 우회전(중앙 남하)
 # → ④교차로 신호 지키고 좌회전 → 좌회전(우측 북상) → 좌회전(상단 서진) ⑤가속 → 좌회전(좌측 남하) → 도착
-ROUTE = [("road", [(1.0, YS[0]), (XS[2], YS[0]), (XS[2], YS[1]), (XS[0], YS[1]),
-                   (XS[0], ALLEY_Y + LANE_HALF), (PARK_X, ALLEY_Y + LANE_HALF)]),
-         ("rev", [(PARK_X, ALLEY_Y), (PARK_X, PARK_Y)]),
-         ("fwd", [(PARK_X, PARK_Y), (PARK_X, ALLEY_Y)]),
-         ("road", [(PARK_X, ALLEY_Y - LANE_HALF), (XS[0], ALLEY_Y - LANE_HALF), (XS[0], YS[2]), (XS[1], YS[2]),
-                   (XS[1], YS[1]), (XS[2], YS[1]), (XS[2], YS[2]), (XS[0], YS[2]), (XS[0], 1.2)])]
-LOOP = [(1.0, YS[0]), (XS[2], YS[0]), (XS[2], YS[2]), (XS[0], YS[2]), (XS[0], YS[0]), (1.4, YS[0])]  # 바깥 순환 (교차로 회전 없음)
-ACCEL_X = (XS[0] + CORNER_R + 0.6, XS[2] - CORNER_R)   # ⑤ 가속구간: 상단 도로 서진, 우측 모퉁이 ~ 중앙 삼거리 지나 (지도 파란 띠). 그 뒤 60cm 감속
-ZONES = {"출발": (1.0, YS[0] - LANE_HALF), "① 경사로": (3.85, YS[0]), "② 우측": (XS[2], 1.3),
-         "③ 직각주차": (1.35, 2.85), "④ 교차로": (XS[1], YS[1]), "⑤ 가속": (sum(ACCEL_X) / 2, YS[2]),
-         "도착": (XS[0], 1.2)}
+ROUTE = [("road", [(START_X, YS[0]), (XS[2], YS[0]), (XS[2], YS[1]), (XS[0], YS[1]), (XS[0], YS[2]), (PARK_X, YS[2])]),
+         ("fwd", [(PARK_X, YS[2]), (PARK_X, PARK_Y)]),
+         ("rev", [(PARK_X, PARK_Y), (PARK_IN, PARK_Y)]),
+         ("fwd", [(PARK_IN, PARK_Y), (PARK_X, PARK_Y)]),
+         ("fwd", [(PARK_X, PARK_Y), (PARK_X, YS[2])]),
+         ("road", [(PARK_X, YS[2]), (XS[1], YS[2]), (XS[1], YS[1]), (XS[2], YS[1]), (XS[2], YS[2]), (XS[0], YS[2]),
+                   (XS[0], FINISH_Y)])]
+LOOP = [(START_X, YS[0]), (XS[2], YS[0]), (XS[2], YS[2]), (XS[0], YS[2]), (XS[0], YS[0]), (0.9, YS[0])]  # 바깥 순환 (교차로 회전 없음)
+ACCEL_X = (0.95, XS[2] - CORNER_R)   # ⑤ 가속구간: 상단 길 서진, 우측 모퉁이 ~ 중앙 삼거리 지나. 그 뒤 감속
+ZONES = {"출발": (START_X, YS[0]), "① 경사로": (RAMP[0] + RAMP[1] + RAMP[2] / 2, YS[0]), "② 우측": (XS[2], 0.48),
+         "③ 직각주차": (PARK_X, PARK_Y), "④ 교차로": (XS[1], YS[1]), "⑤ 가속": (sum(ACCEL_X) / 2, YS[2]),
+         "도착": (XS[0], FINISH_Y)}
 WHITE, YELLOW = "1 1 1 1", "1 .8 0 1"
 
 # --- 차: Arduino 2WD 스마트카 키트 실측 기준 ---  실물 측정값으로 맞출 것
@@ -112,28 +118,28 @@ TIME_LIMIT = 300.0
 SPEED_LIMIT = 0.45       # 지정속도 [m/s]
 ACCEL_MIN = 0.45         # 가속구간 최소 도달 속도 [m/s]
 ROLLBACK = 0.05          # 경사로 뒤로 밀림 허용 (실제 50cm 축척)
-DUMMY_AHEAD = 0.7        # 돌발 사람 모형이 나타나는 거리 (차 앞)
+DUMMY_AHEAD = 0.5        # 돌발 사람 모형이 나타나는 거리 (차 앞)
 DUMMY_HOLD = 5.0         # 차가 멈춘 뒤 모형이 치워질 때까지 [초] (비상점멸등 3초 판정보다 길게)
 
 
 def make_track(route=ROUTE, step=0.01):
-    """도로 중심선 꼭짓점 → 오른쪽 차로 중심 주행선 (N, 2), 점별 구간 번호, 회전 구간 여부.
+    """길 중심선 꼭짓점 → 주행선 (N, 2), 점별 구간 번호, 회전 구간 여부 (LANE_OFF 만큼 오른쪽으로 비킴).
     90도 회전은 도로 곡선과 같은 중심의 원호."""
     p = np.array(route, float)
     d = np.diff(p, axis=0)
     d /= np.linalg.norm(d, axis=1, keepdims=True)
     right = np.c_[d[:, 1], -d[:, 0]]
     q = p.copy()
-    q[0] += right[0] * LANE_HALF
-    q[-1] += right[-1] * LANE_HALF
-    q[1:-1] += (right[:-1] + right[1:]) * LANE_HALF
+    q[0] += right[0] * LANE_OFF
+    q[-1] += right[-1] * LANE_OFF
+    q[1:-1] += (right[:-1] + right[1:]) * LANE_OFF
     pts, seg, arc, cur = [], [], [], q[0]
     for i in range(1, len(q)):
         a = d[i - 1]
         if i < len(q) - 1:
             b = d[i]
             left_turn = a[0] * b[1] - a[1] * b[0] > 0
-            r = CORNER_R + LANE_HALF if left_turn else CORNER_R - LANE_HALF
+            r = CORNER_R + LANE_OFF if left_turn else CORNER_R - LANE_OFF
             end = q[i] - a * r
         else:
             end = q[i]
@@ -176,25 +182,22 @@ def resample(pts, step=0.05):
     return np.vstack(out + [pts[-1:]])
 
 
-def rrect(x0, y0, x1, y1, r, notch=None):
-    """둥근 모서리 직사각형 둘레 (닫힌 선). notch = 서쪽 변에서 위→아래로 끼워 넣을 꼭짓점들."""
+def rrect(x0, y0, x1, y1, r):
+    """둥근 모서리 직사각형 둘레 (닫힌 선)."""
     arcs = []
     for cx, cy, a0 in ((x1 - r, y0 + r, -90), (x1 - r, y1 - r, 0), (x0 + r, y1 - r, 90), (x0 + r, y0 + r, 180)):
         a = np.radians(np.linspace(a0, a0 + 90, 10))
         arcs.append(np.c_[cx + r * np.cos(a), cy + r * np.sin(a)])
-    if notch is not None:
-        arcs.insert(3, notch)
     pts = np.vstack(arcs)
     return resample(np.vstack([pts, pts[:1]]))
 
 
 def park_outline():
-    """직각주차 통로 + 주차칸 테두리 (좌상단 블록 서쪽 변에서 위→아래 순서)."""
-    x0 = XS[0] + RH
-    ay0, ay1, alen = PARK_ALLEY
-    bx0, bx1, bd = PARK_BAY
-    return np.array([(x0, ay1), (bx0, ay1), (bx0, ay1 + bd), (bx1, ay1 + bd), (bx1, ay1),
-                     (x0 + alen, ay1), (x0 + alen, ay0), (x0, ay0)])
+    """직각주차 통로 + 주차칸 테두리 (위 길 쪽 입구 동쪽 모서리에서 시계 방향으로 서쪽 모서리까지)."""
+    yt = YS[2] - RH
+    ax0, ax1, alen = PARK_ALLEY
+    by0, by1, bd = PARK_BAY
+    return np.array([(ax1, yt), (ax1, by1), (ax1 + bd, by1), (ax1 + bd, by0), (ax1, by0), (ax1, yt - alen), (ax0, yt - alen), (ax0, yt)])
 
 
 def cut(line, boxes):
@@ -209,61 +212,53 @@ def cut(line, boxes):
 def markings():
     """노면 표시 전부: [(점 배열, 폭, 색)]. 실물 코스에서는 테이프 한 줄 = 항목 하나."""
     m = []
-    po = park_outline()
-    for i in (0, 1):     # 흰 가장자리선: 잔디 블록 둘레 + 바깥 테두리. 주차장 테두리만 노란 검지선
+    ax0, ax1, _ = PARK_ALLEY
+    by0, by1, bd = PARK_BAY
+    mouth = [((ax0 + ax1) / 2, YS[2] - RH, (ax1 - ax0) / 2, 0.01)]        # 주차 통로 입구: 블록 흰 선을 끊음
+    for i in (0, 1):     # 흰 가장자리선: 블록(섬) 둘레 + 바깥 테두리. 주차장 테두리만 노란 검지선
         for j in (0, 1):
-            m.append((rrect(XS[i] + RH, YS[j] + RH, XS[i + 1] - RH, YS[j + 1] - RH, CORNER_R - RH,
-                            po if (i, j) == (0, 1) else None), 0.02, WHITE))
-    lo, hi = po.min(axis=0), po.max(axis=0)
-    white_tl = cut(m[1][0], [((lo[0] + hi[0]) / 2 + 0.01, (lo[1] + hi[1]) / 2, (hi[0] - lo[0]) / 2, (hi[1] - lo[1]) / 2 + 0.01)])
-    m[1:2] = [(piece, 0.02, WHITE) for piece in white_tl]
-    m.append((resample(po), 0.02, YELLOW))
-    bx0, bx1, bd = PARK_BAY
-    yc = PARK_ALLEY[1] + bd * 0.7                                   # 주차칸 안 흰 확인선
-    m.append(([(bx0, yc), (bx1, yc)], 0.03, WHITE))
+            line = rrect(XS[i] + RH, YS[j] + RH, XS[i + 1] - RH, YS[j + 1] - RH, CORNER_R - RH)
+            m += [(piece, 0.02, WHITE) for piece in (cut(line, mouth) if (i, j) == (0, 1) else [line])]
+    m.append((resample(park_outline()), 0.02, YELLOW))
+    xc = ax1 + bd * 0.7                                             # 주차칸 안 흰 확인선
+    m.append(([(xc, by0), (xc, by1)], 0.03, WHITE))
     m.append((rrect(XS[0] - RH, YS[0] - RH, XS[2] + RH, YS[2] + RH, CORNER_R + RH), 0.02, WHITE))
 
-    junctions = [(XS[1], YS[0], RH, RH), (XS[0], YS[1], RH, RH), (XS[2], YS[1], RH, RH), (XS[1], YS[2], RH, RH),
-                 (XS[1], YS[1], RH + XWALK, RH + XWALK)]
-    for line in (rrect(XS[0], YS[0], XS[2], YS[2], CORNER_R),          # 노란 중앙선, 교차로 안은 없음
-                 resample([(XS[0], YS[1]), (XS[2], YS[1])]), resample([(XS[1], YS[0]), (XS[1], YS[2])])):
-        m += [(piece, 0.02, YELLOW) for piece in cut(line, junctions)]
-
-    c = np.array((XS[1], YS[1]))   # ④ 신호교차로: 진입 방향마다 정지선 + 횡단보도 + 마름모(횡단보도 예고)
-    for a in np.array([(1, 0), (-1, 0), (0, 1), (0, -1)]):
-        n = np.array((a[1], -a[0]))                  # 진입 차로 쪽 (우측)
+    c = np.array((XS[1], YS[1]))   # ④ 신호교차로: 들어오는 방향(SIG_DIRS)마다 정지선 + 횡단보도 + 마름모(횡단보도 예고)
+    for a in np.array(DIRS)[list(SIG_DIRS)]:
+        n = np.array((a[1], -a[0]))
         s = c - a * (RH + XWALK - 0.02)
-        m.append(([s, s + n * RH], 0.04, WHITE))
+        m.append(([s - n * RH, s + n * RH], 0.04, WHITE))
         for o in np.arange(-RH + 0.035, RH, 0.07):
             m.append(([c - a * (RH + 0.02) + n * o, c - a * (RH + 0.17) + n * o], 0.035, WHITE))
-        dc, k = c - a * (RH + XWALK + 0.35) + n * LANE_HALF, 0.06
+        dc, k = c - a * (RH + XWALK + 0.10), 0.05
         dia = [dc + a * k, dc + n * k * 0.6, dc - a * k, dc - n * k * 0.6, dc + a * k]
         m.append((dia, 0.012, WHITE))
-    h = 0.22                       # 교차로 가운데 노란 빗금 (정차금지지대)
+    h = 0.11                       # 교차로 가운데 노란 빗금 (정차금지지대)
     m.append(([c + (-h, -h), c + (h, -h), c + (h, h), c + (-h, h), c + (-h, -h)], 0.015, YELLOW))
-    for o in np.arange(-2 * h + 0.07, 2 * h, 0.07):
+    for o in np.arange(-2 * h + 0.055, 2 * h, 0.055):
         p0 = c + (max(-h, o - h), max(-h, -o - h))
         p1 = c + (min(h, o + h), min(h, h - o))
         m.append(([p0, p1], 0.015, YELLOW))
 
-    y_lane = YS[0] - LANE_HALF     # 출발선, 직진 화살표, 경사로 정지선, 도착 정지선
-    m.append(([(1.0, YS[0] - RH), (1.0, YS[0])], 0.04, WHITE))
-    for seg in ([(1.25, y_lane), (1.55, y_lane)], [(1.55, y_lane), (1.47, y_lane + 0.05)],
-                [(1.55, y_lane), (1.47, y_lane - 0.05)]):
+    y0, y1 = YS[0] - RH, YS[0] + RH    # 출발선, 직진 화살표, 경사로 정지선, 도착 정지선 (길 폭 전체)
+    m.append(([(START_X, y0), (START_X, y1)], 0.04, WHITE))
+    for seg in ([(0.72, YS[0]), (0.92, YS[0])], [(0.92, YS[0]), (0.86, YS[0] + 0.04)], [(0.92, YS[0]), (0.86, YS[0] - 0.04)]):
         m.append((seg, 0.025, WHITE))
     xr = RAMP[0] + RAMP[1] + RAMP[2] / 2
-    m.append(([(xr, YS[0] - RH), (xr, YS[0])], 0.04, WHITE))
-    m.append(([(XS[0] - RH, 1.2), (XS[0], 1.2)], 0.04, WHITE))
+    m.append(([(xr, y0), (xr, y1)], 0.04, WHITE))
+    m.append(([(XS[0] - RH, FINISH_Y), (XS[0] + RH, FINISH_Y)], 0.04, WHITE))
     return m
 
 
 def on_park_area(p):
-    """점이 좌측 도로 / 주차 통로 / 주차칸 안인가 (노란 검지선 안쪽)."""
+    """점이 위 길 / 주차 통로 / 주차칸 안인가 (노란 검지선 안쪽). 위 길의 흰 가장자리선은 검지선이 아니라 3cm 여유."""
     x, y = p
-    ay0, ay1, alen = PARK_ALLEY
-    bx0, bx1, bd = PARK_BAY
-    return (abs(x - XS[0]) < RH or (XS[0] + RH <= x < XS[0] + RH + alen and ay0 < y < ay1)
-            or (bx0 < x < bx1 and ay1 <= y < ay1 + bd))
+    yt = YS[2] - RH
+    ax0, ax1, alen = PARK_ALLEY
+    by0, by1, bd = PARK_BAY
+    return (abs(y - YS[2]) < RH + 0.03 or (ax0 < x < ax1 and yt - alen < y <= yt)
+            or (ax1 <= x < ax1 + bd and by0 < y < by1))
 
 
 def ramp_z(x, y):
@@ -336,10 +331,10 @@ def build_xml():
         box(XS[0] - RH, y - RH, XS[2] + RH, y + RH, 0.0005)
     for x in XS:
         box(x - RH, YS[0] - RH, x + RH, YS[2] + RH, 0.0004)   # 높이 살짝 달리해 겹침 깜빡임 방지
-    ay0, ay1, alen = PARK_ALLEY
-    bx0, bx1, bd = PARK_BAY
-    box(XS[0] + RH - 0.01, ay0, XS[0] + RH + alen, ay1, 0.0003)
-    box(bx0, ay1 - 0.01, bx1, ay1 + bd, 0.0003)
+    ax0, ax1, alen = PARK_ALLEY
+    by0, by1, bd = PARK_BAY
+    box(ax0, YS[2] - RH - alen, ax1, YS[2] - RH + 0.01, 0.0003)
+    box(ax1 - 0.01, by0, ax1 + bd, by1, 0.0003)
 
     x0, up, flat, hgt = RAMP       # 경사로 (충돌 있음): 오르막, 평지, 내리막 판
     ang = np.arctan2(hgt, up)
@@ -370,9 +365,11 @@ def build_xml():
     # 높이 30cm: 실제 5.5m 를 축척하면 58cm 지만 차 카메라(15cm, 30도 하향)에 정지선에서 보이게 낮춤
     c, zh, sp = np.array((XS[1], YS[1])), 0.3, 0.028
     for k, d in enumerate(np.array(DIRS)):
+        if k not in SIG_DIRS:
+            continue
         n = np.array((d[1], -d[0]))                           # 진행 방향 오른쪽
-        pole = c + d * (RH + 0.1) + n * (RH + 0.1)
-        h = c + d * (RH + 0.1) + n * LANE_HALF                # 등 중심: 진입 차로 위
+        pole = c + d * (RH + 0.1) - n * (RH + 0.1)            # 기둥은 건너편 왼쪽 모퉁이 (오른쪽은 주차칸·다른 기둥 자리)
+        h = c + d * (RH + 0.1)                                # 등 중심: 길 가운데 위
         g.append(f'<geom type="cylinder" {vis} rgba=".55 .55 .55 1" fromto="{pole[0]} {pole[1]} 0 {pole[0]} {pole[1]} {zh + .03}" size=".007"/>')
         g.append(f'<geom type="cylinder" {vis} rgba=".55 .55 .55 1" fromto="{pole[0]} {pole[1]} {zh + .03} {h[0]} {h[1]} {zh + .03}" size=".004"/>')
         hx, hy = abs(d) * .01 + abs(n) * (2 * sp + .012)
@@ -418,8 +415,8 @@ def build_xml():
     <texture name="sky" type="skybox" builtin="gradient" rgb1=".6 .8 1" rgb2="1 1 1" width="64" height="64"/>
   </asset>
   <worldbody>
-    <light pos="2.7 2.2 4" dir="0 0 -1" directional="true"/>
-    <geom type="plane" size="5 5 .1" pos="2.75 2.2 0" rgba=".55 .75 .4 1"/>
+    <light pos="1.35 .9 4" dir="0 0 -1" directional="true"/>
+    <geom type="plane" size="3 3 .1" pos="1.35 .9 0" rgba=".55 .75 .4 1"/>
     {chr(10).join(g)}
     {car}
   </worldbody>
@@ -452,8 +449,8 @@ class Env:
         g = self.model.geom
         self.leds = [g(k).id for k in ("led_fl", "led_rl")], [g(k).id for k in ("led_fr", "led_rr")]
         self.heads = [g("head_l").id, g("head_r").id]
-        self.sig_geoms = [{name: [g(f"sig_{name}{k}").id] if name != "arrow" else [g(f"sig_arrow{k}_{m}").id for m in range(3)]
-                           for name in SIGNAL_LAMPS} for k in range(len(DIRS))]
+        self.sig_geoms = {k: {name: [g(f"sig_{name}{k}").id] if name != "arrow" else [g(f"sig_arrow{k}_{m}").id for m in range(3)]
+                              for name in SIGNAL_LAMPS} for k in SIG_DIRS}
         self.dummy_mocap = self.model.body("dummy").mocapid[0]
 
         # ④ 교차로 정지선을 지나는 지점 (경로 인덱스), 거기서 할 회전 (= 켜야 할 방향지시등), 진행 방향 번호
@@ -465,14 +462,14 @@ class Env:
             n = np.array((d[1], -d[0]))
             s0 = c - d * (RH + XWALK - 0.02)
             rel = self.track - s0
-            hit = np.flatnonzero((tang @ d > 0.9) & (abs(rel @ d) < 0.006) & (rel @ n > 0) & (rel @ n < RH))
+            hit = np.flatnonzero((tang @ d > 0.9) & (abs(rel @ d) < 0.006) & (abs(rel @ n) < RH))
             if len(hit):
                 i = hit[0]
-                t1 = tang[min(i + 200, self.n - 1)]
+                t1 = tang[min(i + 90, self.n - 1)]               # 교차로를 막 빠져나온 지점의 방향 (작은 코스라 더 멀리 보면 다음 모퉁이)
                 cross = tang[i, 0] * t1[1] - tang[i, 1] * t1[0]
                 self.stoplines.append((i, LEFT if cross > 0.5 else RIGHT if cross < -0.5 else 0, k))
         tx, ty = self.track.T
-        acc = np.flatnonzero((tang[:, 0] < -0.9) & (abs(ty - YS[2] - LANE_HALF) < 0.05)
+        acc = np.flatnonzero((tang[:, 0] < -0.9) & (abs(ty - YS[2] - LANE_OFF) < 0.05)
                              & (tx > ACCEL_X[0]) & (tx < ACCEL_X[1])) if accel else []
         self.accel = (acc[0], acc[-1] - 30) if len(acc) else None      # 끝 30cm 전까지 가속, 이후 감속
 
@@ -544,7 +541,7 @@ class Env:
         for bit, ids in zip((LEFT, RIGHT), self.leds):
             rgba[ids] = (1, .55, 0, 1) if lamps & bit and on else (.35, .25, .1, 1)
         rgba[self.heads] = (1, 1, .9, 1) if lamps & HEAD else (.5, .5, .5, 1)
-        for k, geoms in enumerate(self.sig_geoms):
+        for k, geoms in self.sig_geoms.items():
             sig = self.signal(k)
             for name, ids in geoms.items():
                 lit = {"red": (1, 0, 0, 1), "yellow": (1, .8, 0, 1), "arrow": (0, 1, .3, 1), "green": (0, 1, .3, 1)}[name]
@@ -574,11 +571,11 @@ class Env:
             ok = ~self.arc & ~self.park & (np.array([ramp_z(*p) for p in self.track]) == 0)
             pk = np.flatnonzero(self.park)
             if len(pk):
-                ok[max(pk[0] - 150, 0):pk[-1] + 150] = False
+                ok[max(pk[0] - 60, 0):pk[-1] + 60] = False
             if self.accel:
-                ok[self.accel[0] - 100:self.accel[1] + 100] = False
+                ok[self.accel[0] - 40:self.accel[1] + 40] = False
             for sl, _, _ in self.stoplines:
-                ok[max(sl - 150, 0):sl + 150] = False
+                ok[max(sl - 60, 0):sl + 60] = False
             ahead = round(DUMMY_AHEAD / 0.01)
             cand = [i for i in range(int(self.n * 0.15), int(self.n * 0.6)) if ok[i] and ok[min(i + ahead, self.n - 1)]]
             self.dum["trigger"] = int(self.rng.choice(cand))
@@ -604,20 +601,20 @@ class Env:
         pen = 0
         result = None
 
-        # 차로 준수: 바퀴가 자기 차로 밖 선(중앙선·가장자리선)을 밟는 순간마다
+        # 차로 준수: 바퀴가 길 가장자리선을 밟는 순간마다
         touch = dist + CAR_HALF_W > LANE_HALF and not self.park[idx]
         if touch and not self.touching:
             pen += self._penalize("좌·우회전 검지선 접촉" if self.arc[idx] else "차로 준수 위반 (검지선 접촉)")
         self.touching = touch
 
         pk, p = np.flatnonzero(self.park), self.parking   # ③ 직각주차: 차 네 모서리가 노란 검지선 밖으로, 후진 때 확인선
-        if len(pk) and pk[0] - 60 <= idx <= pk[-1] + 60:
+        if len(pk) and pk[0] - 20 <= idx <= pk[-1] + 20:      # 위 길 직선 위에 있는 동안만 (앞뒤는 모퉁이)
             if not all(map(on_park_area, self.corners())) and not p["touched"]:
                 p["touched"] = True                       # ponytail: 모서리 4점만 검사, 안쪽 꺾인 모서리 스침은 놓침
                 pen += self._penalize("직각주차 검지선 접촉")
             if self.kinds[self.leg[idx]] == "rev":
-                p["rear"] = max(p["rear"], y - np.sin(th) * CAR_REAR)
-            elif self.kinds[self.leg[idx]] == "fwd" and p["rear"] < PARK_ALLEY[1] + PARK_BAY[2] * 0.7:
+                p["rear"] = max(p["rear"], x - np.cos(th) * CAR_REAR)       # 차 뒤끝 x (주차칸은 통로 동쪽)
+            elif self.leg[idx] > self.kinds.index("rev") and self.kinds[self.leg[idx]] == "fwd" and p["rear"] < PARK_ALLEY[1] + PARK_BAY[2] * 0.7:
                 pen += self._penalize("직각주차 확인선 미접촉")
 
         if not self.started and self.progress > 0.02:      # 출발: 좌측 방향지시등
@@ -719,19 +716,19 @@ class Env:
             ax.add_patch(plt.Rectangle((XS[0] - RH, y - RH), XS[2] - XS[0] + 2 * RH, 2 * RH, **road))
         for x in XS:
             ax.add_patch(plt.Rectangle((x - RH, YS[0] - RH), 2 * RH, YS[2] - YS[0] + 2 * RH, **road))
-        ay0, ay1, alen = PARK_ALLEY
-        bx0, bx1, bd = PARK_BAY
-        ax.add_patch(plt.Rectangle((XS[0] + RH, ay0), alen, ay1 - ay0, **road))
-        ax.add_patch(plt.Rectangle((bx0, ay1), bx1 - bx0, bd, **road))
+        ax0, ax1, alen = PARK_ALLEY
+        by0, by1, bd = PARK_BAY
+        ax.add_patch(plt.Rectangle((ax0, YS[2] - RH - alen), ax1 - ax0, alen, **road))
+        ax.add_patch(plt.Rectangle((ax1, by0), bd, by1 - by0, **road))
         for pts, width, color in markings():
             pts = np.asarray(pts)
             ax.plot(pts[:, 0], pts[:, 1], color="gold" if color == YELLOW else "white", lw=width * 50)
         for name, (x, y) in ZONES.items():
-            ax.text(x, y + 0.12, name, ha="center", va="center", fontsize=9, bbox=dict(fc="white", alpha=0.8, lw=0))
+            ax.text(x, y + 0.06, name, ha="center", va="center", fontsize=9, bbox=dict(fc="white", alpha=0.8, lw=0))
         tj = np.array(self.traj)
         ax.plot(tj[:, 0], tj[:, 1], "r", lw=1.5)
-        ax.set_xlim(0, XS[2] + 0.5)
-        ax.set_ylim(0, YS[2] + 0.5)
+        ax.set_xlim(0, XS[2] + RH + 0.04)
+        ax.set_ylim(0, YS[2] + RH + 0.04)
         ax.set_aspect("equal")
         ax.set_title(f"score={self.score}  progress={self.progress:.2f}/{self.length:.2f}m")
         fig.savefig(path, dpi=100)
@@ -850,7 +847,7 @@ if __name__ == "__main__":
 
     env = Env(seed=0)
     obs = env.reset()
-    assert obs.shape == (CAM_H, CAM_W, 3) and yellow(obs).any(), "출발점 카메라에 중앙선이 안 보임"
+    assert obs.shape == (CAM_H, CAM_W, 3) and (obs.min(-1) > 200).any(), "출발점 카메라에 흰 가장자리선이 안 보임"
 
     _, _, info = run(lambda e, o: (0.5, 0.5), Env(seed=0))     # 직진만: 첫 커브에서 이탈해야 함
     assert info["result"].startswith("실격"), info
