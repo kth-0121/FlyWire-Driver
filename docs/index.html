@@ -967,11 +967,12 @@ function buildRampDetail() {           // 경사로 속: 갈빗대 4개 + 윗판
     const b = box(rampG, len, R_.W, R_.t, pm, x, R_.y0 + R_.W / 2, .6 + z + lift); b.rotation.y = a; });
   const lab = (txt, x, y, z, w) => { const cv = document.createElement("canvas"); cv.width = 1024; cv.height = 128; const c2 = cv.getContext("2d");
     c2.fillStyle = "rgba(255,255,255,.95)"; c2.fillRect(0, 0, 1024, 128); c2.strokeStyle = "#8a5a2b"; c2.lineWidth = 8; c2.strokeRect(4, 4, 1016, 120);
-    c2.fillStyle = "#4a2f12"; c2.font = '700 54px "IBM Plex Sans KR", sans-serif'; c2.textAlign = "center"; c2.textBaseline = "middle"; c2.fillText(txt, 512, 66);
+    c2.fillStyle = "#4a2f12"; let fs = 58; do { c2.font = `700 ${fs}px "IBM Plex Sans KR", sans-serif`; fs -= 2; } while (c2.measureText(txt).width > 980 && fs > 20);
+    c2.textAlign = "center"; c2.textBaseline = "middle"; c2.fillText(txt, 512, 66);
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), depthTest: false })); sp.scale.set(w, w / 8, 1); sp.position.set(x, y, z); sp.renderOrder = 11; rampG.add(sp); };
-  lab(`윗판 3장 (폭 ${f1(R_.W)}): 오르막 ${f1(R_.sl)} · 평지 ${f1(R_.flat)} · 내리막 ${f1(R_.sl)} — 9cm 띄워 보여줌`, R_.x0 + L / 2, R_.y0 + R_.W + 6, R_.h + lift + 8, 74);
-  lab(`갈빗대 4개: 밑변 ${f1(L - 2 * R_.d0)} · 윗변 ${f1(R_.flat)} · 높이 ${f1(hr)} (폼보드 ${f1(R_.t * 10)}mm)`, R_.x0 + L / 2, R_.y0 - 8, 6, 74);
-  lab(`경사로 ${f1(L)} × ${f1(R_.W)}, 높이 ${f1(R_.h)} · 경사 ${Math.round(R_.h / R_.up * 100)}%`, R_.x0 + L / 2, R_.y0 - 16, 2, 60);
+  lab(`윗판 3장 (폭 ${f1(R_.W)}): 오르막 ${f1(R_.sl)} · 평지 ${f1(R_.flat)} · 내리막 ${f1(R_.sl)} — 9cm 띄워 보여줌`, R_.x0 + L / 2, R_.y0 + R_.W + 6, R_.h + lift + 8, 64);
+  lab(`갈빗대 4개: 밑변 ${f1(L - 2 * R_.d0)} · 윗변 ${f1(R_.flat)} · 높이 ${f1(hr)} (폼보드 ${f1(R_.t * 10)}mm)`, R_.x0 + L / 2, R_.y0 - 8, 6, 60);
+  lab(`경사로 ${f1(L)} × ${f1(R_.W)}, 높이 ${f1(R_.h)} · 경사 ${Math.round(R_.h / R_.up * 100)}%`, R_.x0 + L / 2, R_.y0 - 15, 2, 46);
   lab(`시작 (${f1(R_.x0)}, ${f1(R_.y0)})`, R_.x0, R_.y0 - 4, 9, 30);
 }
 function selectPiece(k) {
