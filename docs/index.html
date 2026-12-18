@@ -956,11 +956,12 @@ function sheetOverlay() {               // 제작 도면: 도형마다 크기·�
       if (kind === "pole") { tagText(g, `${name} (${f1(cx_)}, ${f1(cy_)})`, cx_, cy_ - 3.4, 2, col); return; }
       if (kind === "dia" || kind === "arrow") { tagText(g, `${name} ${f1(w)}×${f1(h)} · 중심 (${f1(cx_)}, ${f1(cy_)})`, cx_, y1 + 2.6, 1.9, col); return; }
       if (kind === "line") { const vert = h > w; tagText(g, `${name} ${f1(Math.min(w, h))}×${f1(Math.max(w, h))} · ${vert ? "x" : "y"} ${f1(vert ? cx_ : cy_)}`, vert ? cx_ : cx_, vert ? y1 + 2.6 : y1 + 2.6, 1.9, col); return; }
-      const big = w > 30 && h > 20, inner = name === "바깥 테두리" ? 6 : 3.2;
-      tagText(g, `${name} ${f1(w)} × ${f1(h)}`, cx_, cy_ + (big ? 2.4 : 0), big ? 2.9 : 2.1, col);
-      if (big) tagText(g, memo, cx_, cy_ - 2.2, 1.8, "#444");
+      const big = w > 30 && h > 20, LAB = { "섬 D": { x: cx_, y: y1 + 6, dims: "" }, "바깥 테두리": { x: 200, y: y1 - 8, dims: "tr" } }[name] || { x: cx_, y: cy_, dims: big ? "bl" : "" };
+      tagText(g, `${name} ${f1(w)} × ${f1(h)}`, LAB.x, LAB.y + (big ? 2.4 : 0), big ? 2.9 : 2.1, col);
+      if (big) tagText(g, memo, LAB.x, LAB.y - 2.2, 1.8, "#444");
       tagText(g, `(${f1(x0)}, ${f1(y0)})`, x0 + 6.5, y0 + (h > 8 ? 2.4 : -2.4), 1.9, col);
-      if (big) { dimH(x0, x1, y0 + inner + 3.5, `가로 ${f1(w)}`, col, 2); dimV(y0, y1, x0 + inner + 10, `세로 ${f1(h)}`, col, 2); } });
+      if (LAB.dims === "bl") { dimH(x0, x1, y0 + 6.7, `가로 ${f1(w)}`, col, 2); dimV(y0, y1, x0 + 13.2, `세로 ${f1(h)}`, col, 2); }
+      if (LAB.dims === "tr") { dimH(x0, x1, y1 - 3, `가로 ${f1(w)}`, col, 2); dimV(y0, y1, x1 - 3, `세로 ${f1(h)}`, col, 2); } });
     tagText(g, "길 폭 32 (모든 길)", 21, 118, 2.4, "#c0392b"); tagText(g, "(0, 0) 기준", 7, -3, 2, "#e0342c");
   }, 13);
   const o = new THREE.Mesh(new THREE.PlaneGeometry(W_ + 2 * m, H_ + 2 * m), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
