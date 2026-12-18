@@ -886,7 +886,7 @@ function pieceOverlay(P) {                               // 조각 위에 겹쳐
     g.fillStyle = "#e0342c"; g.beginPath(); g.arc(0, 0, 1.6, 0, 2 * PI); g.fill();
     I.arcs.forEach(([x, y, r, c]) => { g.strokeStyle = "#1f6fb2"; g.lineWidth = .3; ln(x - 2.5, y, x + 2.5, y); ln(x, y - 2.5, x, y + 2.5);
       tagText(g, `R${f1(r)} 중심 (${f1(x)}, ${f1(y)})`, Math.min(Math.max(x, 22), w - 22), y + (r > 60 ? 5 : r > 30 ? -5 : -10), 2.2, "#1f6fb2"); });
-    I.lines.forEach((L, i) => { const k = .3 + .12 * (i % 4), mid = L.a + (L.b - L.a) * k, txt = `${L.o === "h" ? "y" : "x"} ${f1(L.v)}` + (L.w !== 2 ? ` · 폭 ${L.w}` : "");
+    I.lines.forEach((L, i) => { const k = .3 + .12 * (i % 4), mid = L.a + (L.b - L.a) * k, txt = `${L.o === "h" ? "y" : "x"} ${f1(L.v)} · 폭 ${L.w}`;
       tagText(g, txt, L.o === "h" ? mid : L.v, L.o === "h" ? L.v : mid, 2.4, TAPE[L.c][1]); });
     I.pts.forEach(([n, x, y]) => { g.fillStyle = "#e0342c"; g.beginPath(); g.arc(x, y, 1, 0, 2 * PI); g.fill();
       tagText(g, `${n.replace(/ \(.*/, "")} (${f1(x)}, ${f1(y)})`, Math.min(Math.max(x, 26), w - 26), y - 3.6, 2, "#c0392b"); });
@@ -938,14 +938,22 @@ function sheetOverlay() {
       tagText(g, `(${f1(x)}, ${f1(y)})`, Math.min(Math.max(x, 7), W_ - 7), y + (dy || 3), 1.9, col); };
     const GROUP = { X2: "X2~X6 횡단보도 5줄 · 15cm · 폭3.5 · 7cm 간격", Y2: "Y2~Y6 횡단보도 5줄 · 15cm · 폭3.5 · 7cm 간격", Z2: "Z2~Z8 노랑 빗금 7줄 · 폭1.5 · 5.5cm 간격" };
     const QUIET = new Set(["X3", "X4", "X5", "Y3", "Y4", "Y5", "Z3", "Z4", "Z5", "Z6", "Z7", "Z8", "X6", "Y6"]);   // 줄이 촘촘한 곳: 첫 줄만 이름표, 첫·끝 줄만 좌표
-    S.forEach(e => { const col = e.c === "y" ? "#8a6a00" : "#c0392b", wtxt = e.w !== 2 ? ` · 폭${f1(e.w)}` : "";
+    const kinds = new Map(); S.forEach(e => { const k = e.c + e.w; if (!kinds.has(k)) kinds.set(k, { c: e.c, w: e.w, ids: [] }); kinds.get(k).ids.push(e.id); });
+    const lx = 187, ly0 = 139, rows_ = [...kinds.values()].sort((a, b) => a.c.localeCompare(b.c) || b.w - a.w);
+    g.fillStyle = "rgba(255,255,255,.95)"; g.fillRect(lx - 44, ly0 - 4.2 * (rows_.length + 1) - 1.5, 88, 4.2 * (rows_.length + 1) + 4);
+    T(g, "테이프 폭 (cm) — 이름표의 '폭' 과 같음", lx, ly0 - 1, 2.3, { c: "#111", w: 700, f: '"IBM Plex Sans KR", sans-serif' });
+    rows_.forEach((K, i) => { const y = ly0 - 4.2 * (i + 1), ids = K.ids.length > 10 ? [...new Set(K.ids.map(x => x[0]))].map(x => x + "…").join(" ") : K.ids.join(" ");
+      g.fillStyle = K.c === "y" ? "#f2b800" : "#f4f4f0"; g.strokeStyle = "#555"; g.lineWidth = .15; g.fillRect(lx - 42, y - K.w / 2, 10, K.w); g.strokeRect(lx - 42, y - K.w / 2, 10, K.w);
+      T(g, `${K.c === "y" ? "노랑" : "흰"} ${f1(K.w)}`, lx - 30, y, 2.1, { c: "#111", a: "left", w: 700, f: '"IBM Plex Sans KR", sans-serif' });
+      T(g, ids, lx - 16, y, 1.9, { c: "#333", a: "left" }); });
+    S.forEach(e => { const col = e.c === "y" ? "#8a6a00" : "#c0392b", wtxt = ` · 폭${f1(e.w)}`;
       if (e.id[0] === "Z" && e.id !== "Z1") { if (GROUP[e.id]) tagText(g, GROUP[e.id], e.p[1][0] + 2, e.p[1][1] + 6, 2.1, col); return; }
       if (QUIET.has(e.id)) { if (/^[XY]6$/.test(e.id)) e.p.forEach(([x, y]) => coord(x, y, col)); return; }
       if (GROUP[e.id]) { e.p.forEach(([x, y]) => coord(x, y, col)); const [[x0, y0], [x1, y1]] = e.p, hz = Math.abs(y0 - y1) < .1;
         tagText(g, GROUP[e.id], hz ? (x0 + x1) / 2 + 8 : x0 + 22, hz ? y0 - 9 : (y0 + y1) / 2, 2.1, col); return; }
       if (e.k === "arc") { const [cx, cy] = e.o, m_ = (e.t[0] + e.t[1]) / 2 * PI / 180, mx = cx + e.r * Math.cos(m_), my = cy + e.r * Math.sin(m_);
         g.strokeStyle = "#1f6fb2"; g.lineWidth = .25; ln(cx - 2, cy, cx + 2, cy); ln(cx, cy - 2, cx, cy + 2); g.setLineDash([1.2, 1]); ln(cx, cy, mx, my); g.setLineDash([]);
-        tagText(g, `${e.id} R${f1(e.r)}`, (cx + mx) / 2, (cy + my) / 2, 2.1, "#1f6fb2");
+        tagText(g, `${e.id} R${f1(e.r)} · 폭${f1(e.w)}`, (cx + mx) / 2, (cy + my) / 2, 2.1, "#1f6fb2");
         if (!seen.has("o" + cx + "," + cy)) { seen.add("o" + cx + "," + cy); tagText(g, `중심 (${f1(cx)}, ${f1(cy)})`, cx, cy - 2.8, 1.8, "#1f6fb2"); }
         [e.t[0], e.t[1]].forEach(a => coord(cx + e.r * Math.cos(a * PI / 180), cy + e.r * Math.sin(a * PI / 180), col)); return; }
       const p = e.p; p.forEach(([x, y]) => coord(x, y, col));
