@@ -939,13 +939,13 @@ function sheetOverlay() {
     const GROUP = { X2: "X2~X6 횡단보도 5줄 · 15cm · 폭3.5 · 7cm 간격", Y2: "Y2~Y6 횡단보도 5줄 · 15cm · 폭3.5 · 7cm 간격", Z2: "Z2~Z8 노랑 빗금 7줄 · 폭1.5 · 5.5cm 간격" };
     const QUIET = new Set(["X3", "X4", "X5", "Y3", "Y4", "Y5", "Z3", "Z4", "Z5", "Z6", "Z7", "Z8", "X6", "Y6"]);   // 줄이 촘촘한 곳: 첫 줄만 이름표, 첫·끝 줄만 좌표
     const kinds = new Map(); S.forEach(e => { const k = e.c + e.w; if (!kinds.has(k)) kinds.set(k, { c: e.c, w: e.w, ids: [] }); kinds.get(k).ids.push(e.id); });
-    const lx = 187, ly0 = 139, rows_ = [...kinds.values()].sort((a, b) => a.c.localeCompare(b.c) || b.w - a.w);
-    g.fillStyle = "rgba(255,255,255,.95)"; g.fillRect(lx - 44, ly0 - 4.2 * (rows_.length + 1) - 1.5, 88, 4.2 * (rows_.length + 1) + 4);
-    T(g, "테이프 폭 (cm) — 이름표의 '폭' 과 같음", lx, ly0 - 1, 2.3, { c: "#111", w: 700, f: '"IBM Plex Sans KR", sans-serif' });
-    rows_.forEach((K, i) => { const y = ly0 - 4.2 * (i + 1), ids = K.ids.length > 10 ? [...new Set(K.ids.map(x => x[0]))].map(x => x + "…").join(" ") : K.ids.join(" ");
-      g.fillStyle = K.c === "y" ? "#f2b800" : "#f4f4f0"; g.strokeStyle = "#555"; g.lineWidth = .15; g.fillRect(lx - 42, y - K.w / 2, 10, K.w); g.strokeRect(lx - 42, y - K.w / 2, 10, K.w);
-      T(g, `${K.c === "y" ? "노랑" : "흰"} ${f1(K.w)}`, lx - 30, y, 2.1, { c: "#111", a: "left", w: 700, f: '"IBM Plex Sans KR", sans-serif' });
-      T(g, ids, lx - 16, y, 1.9, { c: "#333", a: "left" }); });
+    const lx = 188, ly0 = 138, dy = 4.8, rows_ = [...kinds.values()].sort((a, b) => a.c.localeCompare(b.c) || b.w - a.w);
+    g.fillStyle = "rgba(255,255,255,.95)"; g.fillRect(lx - 37, ly0 - dy * (rows_.length + .6), 74, dy * (rows_.length + 1.2));
+    T(g, "테이프 폭 (cm) = 이름표의 '폭'", lx, ly0 - .6, 2.1, { c: "#111", w: 700, f: '"IBM Plex Sans KR", sans-serif' });
+    rows_.forEach((K, i) => { const y = ly0 - dy * (i + 1), ids = K.ids.length > 10 ? [...new Set(K.ids.map(x => x[0]))].map(x => x + "…").join(" ") : K.ids.join(" ");
+      g.fillStyle = K.c === "y" ? "#f2b800" : "#f4f4f0"; g.strokeStyle = "#555"; g.lineWidth = .15; g.fillRect(lx - 35, y - K.w / 2, 9, K.w); g.strokeRect(lx - 35, y - K.w / 2, 9, K.w);
+      T(g, `${K.c === "y" ? "노랑" : "흰"} ${f1(K.w)}`, lx - 24, y, 2, { c: "#111", a: "left", w: 700, f: '"IBM Plex Sans KR", sans-serif' });
+      T(g, ids, lx - 11, y, 1.7, { c: "#333", a: "left" }); });
     S.forEach(e => { const col = e.c === "y" ? "#8a6a00" : "#c0392b", wtxt = ` · 폭${f1(e.w)}`;
       if (e.id[0] === "Z" && e.id !== "Z1") { if (GROUP[e.id]) tagText(g, GROUP[e.id], e.p[1][0] + 2, e.p[1][1] + 6, 2.1, col); return; }
       if (QUIET.has(e.id)) { if (/^[XY]6$/.test(e.id)) e.p.forEach(([x, y]) => coord(x, y, col)); return; }
