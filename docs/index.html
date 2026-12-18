@@ -909,7 +909,7 @@ function buildCourse() {
   for (const [c, col] of [["w", 0xf4f4f0], ["y", 0xf2b800]]) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(tri[c], 3)); g.computeVertexNormals();
     const me = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: col, roughness: .8 })); me.receiveShadow = true; course.add(me); }
   const [rx, ry, up, flat, hgt, rw] = C.ramp, sh = new THREE.Shape(); sh.moveTo(0, 0); sh.lineTo(up, hgt); sh.lineTo(up + flat, hgt); sh.lineTo(2 * up + flat, 0); sh.lineTo(0, 0);
-  rampTop = add(course, new THREE.ExtrudeGeometry(sh, { depth: rw, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: 0x8a5a2b, transparent: true, opacity: .55, roughness: .9 }), rx, ry + rw, .6, PI / 2, 0, 0);
+  rampTop = add(course, new THREE.ExtrudeGeometry(sh, { depth: rw, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: 0x8a5a2b, transparent: true, opacity: .55, roughness: .9, depthWrite: false }), rx, ry + rw, .6, PI / 2, 0, 0);   // depthWrite 끔: 제작 도면이 경사로에 가리지 않게
   C.pts.filter(q => q[0].startsWith("신호등 기둥")).forEach(([, x, y]) => cylZ(course, .75, 33, mat.black(), x, y, 17, 10));
   buildRampDetail();
   $("tSheet").onclick = () => { toggle($("tSheet")); selectPiece(pcSel); };
