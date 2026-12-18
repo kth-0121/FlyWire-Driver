@@ -19,7 +19,8 @@ OUT = Path(__file__).parent / "blueprint" / "코스9_제작표.pdf"
 A4L = (11.69, 8.27)
 cm = lambda v: round(v * 100, 2)
 XS, YS = [cm(v) for v in sim.XS], [cm(v) for v in sim.YS]
-RH, R, XW = cm(sim.RH), cm(sim.CORNER_R), cm(sim.XWALK)
+RH, XW = cm(sim.RH), cm(sim.XWALK)
+R_OUT, R_ISL = cm(sim.OUTER_R), cm(sim.ISLAND_R)
 COL = {"w": "white", "y": "#f2b800"}
 NAME = {"w": "흰", "y": "노랑"}
 f = lambda v: f"{v:g}" if abs(v - round(v)) < 1e-6 else f"{v:.1f}"
@@ -56,13 +57,15 @@ def rounded(prefix, x0, y0, x1, y1, r, note, skip_top=None):
     if x1 - x0 > 2 * r:
         line(nid(), "w", 2, (x0 + r, y0), (x1 - r, y0), note + " 아래 변")
         if skip_top:
-            line(nid(), "w", 2, (skip_top[1], y1), (x1 - r, y1), note + " 위 변 (주차 통로 입구 오른쪽만)")
+            if not r:
+                line(nid(), "w", 2, (x0, y1), (skip_top[0], y1), note + " 위 변 (주차 통로 입구 왼쪽)")
+            line(nid(), "w", 2, (skip_top[1], y1), (x1 - r, y1), note + " 위 변 (주차 통로 입구 오른쪽)")
         else:
             line(nid(), "w", 2, (x0 + r, y1), (x1 - r, y1), note + " 위 변")
     if y1 - y0 > 2 * r:
         line(nid(), "w", 2, (x0, y0 + r), (x0, y1 - r), note + " 왼쪽 변")
         line(nid(), "w", 2, (x1, y0 + r), (x1, y1 - r), note + " 오른쪽 변")
-    for (cx, cy), t0 in (((x1 - r, y0 + r), -90), ((x1 - r, y1 - r), 0), ((x0 + r, y1 - r), 90), ((x0 + r, y0 + r), 180)):
+    for (cx, cy), t0 in (((x1 - r, y0 + r), -90), ((x1 - r, y1 - r), 0), ((x0 + r, y1 - r), 90), ((x0 + r, y0 + r), 180)) if r else ():
         t1 = t0 + 90
         if skip_top and t0 == 90:                                   # 왼쪽 위 모서리: 주차 통로 노란 선(x = skip_top[0]) 까지만
             t0 = degrees(np.arccos((skip_top[0] - cx) / r))
@@ -73,12 +76,12 @@ def rounded(prefix, x0, y0, x1, y1, r, note, skip_top=None):
 
 def build():
     # 바깥 테두리
-    rounded("A", XS[0] - RH, YS[0] - RH, XS[2] + RH, YS[2] + RH, R + RH, "바깥 테두리")
+    rounded("A", XS[0] - RH, YS[0] - RH, XS[2] + RH, YS[2] + RH, R_OUT, "바깥 테두리")
     # 섬 4개 (B 왼쪽 아래, C 오른쪽 아래, D 왼쪽 위 = 주차장, F 오른쪽 위)
     ax0, ax1, alen = (cm(v) for v in sim.PARK_ALLEY)
     by0, by1, bd = (cm(v) for v in sim.PARK_BAY)
     for pre, i, j in (("B", 0, 0), ("C", 1, 0), ("D", 0, 1), ("F", 1, 1)):
-        rounded(pre, XS[i] + RH, YS[j] + RH, XS[i + 1] - RH, YS[j + 1] - RH, R - RH, f"섬 {pre}",
+        rounded(pre, XS[i] + RH, YS[j] + RH, XS[i + 1] - RH, YS[j + 1] - RH, R_ISL, f"섬 {pre}",
                 skip_top=(ax0, ax1) if pre == "D" else None)
     # 주차장
     yt = YS[2] - RH
@@ -227,8 +230,8 @@ TIPS = (
         "1. 판 9장을 판 번호대로 놓고 (판 1 = 왼쪽 아래, 긴 변 90 cm 가 가로) 뒷면 이음매를 박스테이프로 붙임. 판 사이 틈이 없게 밀착.",
         "2. 판 1 왼쪽 아래 모서리가 (0, 0). 줄자는 판 가장자리를 따라 대고, 직각자로 수직선을 내려 점을 찍음.",
         "3. 직선: 시작점·끝점에 연필로 점 → 실을 팽팽하게 대거나 긴 자로 선을 긋고, 테이프 가운데를 선에 맞춰 붙임.",
-        "4. 곡선: 원 중심에 압정을 꽂고, 실 끝에 연필을 묶어 반지름 길이로 원을 그림 (실 고리 = 반지름). 표의 각도는 0° = 오른쪽, 90° = 위.",
-        "   테이프는 곡선에서 주름이 지므로 3~5 cm 조각으로 잘라 조금씩 겹쳐 붙임. 반지름 12 cm (섬 모서리) 는 2~3 cm 조각.",
+        "4. 곡선 없음: 모든 모서리는 두 직선이 직각으로 만남. 한 변을 모서리 끝까지 붙이고, 다른 변을 그 위에 겹쳐 붙임.",
+        "   직각은 직각자 (또는 A4 종이 모서리) 로 확인. 모서리가 어긋나거나 틈이 있으면 차 카메라가 선이 끊긴 것으로 봄.",
         "5. 꺾은선 (주차장·마름모·네모): 꼭짓점을 모두 찍고 점끼리 직선으로 이음. 꼭짓점에서 테이프를 끊고 새로 붙이면 모서리가 깔끔.",
         "6. 횡단보도·빗금·정지선은 굵은 테이프 (3.5·4 cm) 가 없으면 2 cm 를 두 줄 나란히 붙여도 됨 (차 카메라는 흰 면적으로 봄).",
         "7. 섬 D 위 변: x 45~85 는 주차 통로 입구라 흰 선을 붙이지 않음. 노란 통로 선 P1 이 여기서 위 길과 이어짐.",

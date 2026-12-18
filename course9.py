@@ -50,7 +50,7 @@ def main():
     for y in YS:
         ax.text(-3, c(y), f"y = {c(y):g}", fontsize=9, ha="right", va="center")
     ax.text(W / 2, H + 17, f"1차로 코스 — 폼보드 60×90 9장 = {W} × {H} cm (원래 과제·주행 순서 유지)", fontsize=16, weight="bold", ha="center")
-    ax.text(W / 2, H + 4, f"길 폭 {c(2 * RH):g} (차 폭 19) · 흰 테이프 2 cm · 모퉁이 반경: 바깥 테두리 {c(sim.CORNER_R + RH):g}, 섬 {c(sim.CORNER_R - RH):g} · 점선 = 폼보드 이음매 · 갈색 = 경사로 (높이 {hgt * 100:g})\n"
+    ax.text(W / 2, H + 4, f"길 폭 {c(2 * RH):g} (차 폭 19) · 흰 테이프 2 cm · 모서리는 모두 직각 (곡선 테이프 없음) · 점선 = 폼보드 이음매 · 갈색 = 경사로 (높이 {hgt * 100:g})\n"
             "주행 순서: 출발 → ①경사로 → 좌회전 → ②오른쪽 길 → 좌회전 → ④교차로 직진(동쪽 신호등) → 우회전 → 우회전 → ③직각주차(위 길에서 통로로, 후진 주차·출차)\n"
             "→ 위 길 동쪽으로 → 우회전(가운데 세로길) → ④교차로 좌회전(북쪽 신호등) → 좌회전 → 좌회전 → ⑤위 길 가속 → 좌회전(왼쪽 길) → 도착", fontsize=9.5, ha="center", linespacing=1.5)
     ax.set(xlim=(-22, W + 6), ylim=(-11, H + 24), aspect="equal")

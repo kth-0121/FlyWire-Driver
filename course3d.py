@@ -11,7 +11,7 @@ import numpy as np
 
 import blueprint as bp
 import sim
-from sim import ACCEL_X, CORNER_R, DIRS, FINISH_Y, PARK_ALLEY, PARK_BAY, RAMP, RH, SIG_DIRS, START_X, XS, XWALK, YS
+from sim import ACCEL_X, DIRS, ISLAND_R, OUTER_R, FINISH_Y, PARK_ALLEY, PARK_BAY, RAMP, RH, SIG_DIRS, START_X, XS, XWALK, YS
 
 HTML = Path(__file__).parent / "docs" / "index.html"
 O = np.array((bp.X0, bp.Y0))
@@ -40,10 +40,10 @@ def export():
     lines = [{"c": "w" if color == sim.WHITE else "y", "w": cm(width),
               "p": [[cm(x), cm(y)] for x, y in rdp(np.asarray(pts, float) - O, 0.0005)]}
              for pts, width, color in sim.markings()]
-    arcs = corners(XS[0] - RH, YS[0] - RH, XS[2] + RH, YS[2] + RH, CORNER_R + RH, "w")
+    arcs = corners(XS[0] - RH, YS[0] - RH, XS[2] + RH, YS[2] + RH, OUTER_R, "w") if OUTER_R else []
     for i in (0, 1):
         for j in (0, 1):
-            arcs += corners(XS[i] + RH, YS[j] + RH, XS[i + 1] - RH, YS[j + 1] - RH, CORNER_R - RH, "w")
+            arcs += corners(XS[i] + RH, YS[j] + RH, XS[i + 1] - RH, YS[j + 1] - RH, ISLAND_R, "w") if ISLAND_R else []
     c = np.array((XS[1], YS[1]))
     ax0, ax1, alen = PARK_ALLEY
     by0, by1, bd = PARK_BAY

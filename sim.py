@@ -16,7 +16,8 @@ LANE_W = 0.32            # 길 폭 = 차로 폭 (차 폭 19cm)
 LANE_HALF = LANE_W / 2
 RH = LANE_HALF           # 길 반폭 (1차로)
 LANE_OFF = 0.0           # 주행선이 길 중심에서 오른쪽으로 비키는 거리 (양방향 2차로면 LANE_HALF)
-CORNER_R = 0.28          # 회전 구간 길 중심선 반경
+CORNER_R = 0.16          # 차가 도는 길 중심선 반경 (= 길 반폭 → 섬 모서리가 직각)
+OUTER_R, ISLAND_R = 0.0, 0.0   # 테이프 모서리 반경: 바깥 테두리 · 섬 모두 직각 (곡선 테이프 없음)
 XS = (0.20, 1.24, 2.50)  # 세로길 x: 좌 / 중앙 / 우
 YS = (0.20, 0.76, 1.60)  # 가로길 y: 하 / 중앙 / 상
 XWALK = 0.25             # 교차로 앞 횡단보도 + 정지선 구간 길이
@@ -217,12 +218,12 @@ def markings():
     mouth = [((ax0 + ax1) / 2, YS[2] - RH, (ax1 - ax0) / 2, 0.01)]        # 주차 통로 입구: 블록 흰 선을 끊음
     for i in (0, 1):     # 흰 가장자리선: 블록(섬) 둘레 + 바깥 테두리. 주차장 테두리만 노란 검지선
         for j in (0, 1):
-            line = rrect(XS[i] + RH, YS[j] + RH, XS[i + 1] - RH, YS[j + 1] - RH, CORNER_R - RH)
+            line = rrect(XS[i] + RH, YS[j] + RH, XS[i + 1] - RH, YS[j + 1] - RH, ISLAND_R)
             m += [(piece, 0.02, WHITE) for piece in (cut(line, mouth) if (i, j) == (0, 1) else [line])]
     m.append((resample(park_outline()), 0.02, YELLOW))
     xc = ax1 + bd * 0.7                                             # 주차칸 안 흰 확인선
     m.append(([(xc, by0), (xc, by1)], 0.03, WHITE))
-    m.append((rrect(XS[0] - RH, YS[0] - RH, XS[2] + RH, YS[2] + RH, CORNER_R + RH), 0.02, WHITE))
+    m.append((rrect(XS[0] - RH, YS[0] - RH, XS[2] + RH, YS[2] + RH, OUTER_R), 0.02, WHITE))
 
     c = np.array((XS[1], YS[1]))   # ④ 신호교차로: 들어오는 방향(SIG_DIRS)마다 정지선 + 횡단보도 + 마름모(횡단보도 예고)
     for a in np.array(DIRS)[list(SIG_DIRS)]:
