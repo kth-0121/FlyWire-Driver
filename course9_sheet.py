@@ -166,7 +166,7 @@ def overview(pdf):
     plt.close(fig)
 
 
-def tables(pdf):
+def table_rows():
     rows = []
     for e in E:
         s, t, pts = where(e)
@@ -177,6 +177,18 @@ def tables(pdf):
         bd = sorted({board(*p) for p in pts} | ({board(*e["ctr"])} if e["kind"] == "arc" and False else set()))
         rows.append((e["id"], f"{NAME[e['c']]} {f(e['w'])}", {"line": "직선", "arc": "곡선", "poly": "꺾은선"}[e["kind"]],
                      "시작 " + s, how, f"{e['L']:.1f}", ",".join(map(str, bd)), e["note"]))
+    return rows
+
+
+def totals():
+    tot = {}
+    for e in E:
+        tot[(e["c"], e["w"])] = tot.get((e["c"], e["w"]), 0) + e["L"]
+    return [(f"{NAME[c]} {f(w)} cm 폭", f"{L / 100:.2f} m → {L * 1.2 / 100:.1f} m") for (c, w), L in sorted(tot.items(), key=lambda t: (t[0][0], -t[0][1]))]
+
+
+def tables(pdf):
+    rows = table_rows()
     per = 24
     pages = [rows[i:i + per] for i in range(0, len(rows), per)]
     head = ("번호", "테이프", "모양", "시작점", "끝점 / 원", "길이", "판", "설명")
@@ -194,19 +206,24 @@ def tables(pdf):
                 fig.text(x, y, v, fontsize=7.6 if x != .29 else 7.2)
         pdf.savefig(fig)
         plt.close(fig)
-    tot = {}
-    for e in E:
-        tot[(e["c"], e["w"])] = tot.get((e["c"], e["w"]), 0) + e["L"]
     fig = plt.figure(figsize=A4L)
     fig.text(.5, .95, "코스 제작표 ③ 테이프 합계와 붙이는 요령", ha="center", fontsize=13, weight="bold")
     y = .88
     fig.text(.06, y, "테이프 종류", weight="bold", fontsize=10)
     fig.text(.3, y, "필요 길이 (여유 20% 포함)", weight="bold", fontsize=10)
-    for (c, w), L in sorted(tot.items(), key=lambda t: (t[0][0], -t[0][1])):
+    for a, b in totals():
         y -= .045
-        fig.text(.06, y, f"{NAME[c]} {f(w)} cm 폭", fontsize=10)
-        fig.text(.3, y, f"{L / 100:.2f} m → {L * 1.2 / 100:.1f} m", fontsize=10)
-    tips = (
+        fig.text(.06, y, a, fontsize=10)
+        fig.text(.3, y, b, fontsize=10)
+    y -= .07
+    for t in TIPS:
+        fig.text(.06, y, t, fontsize=8.8)
+        y -= .036
+    pdf.savefig(fig)
+    plt.close(fig)
+
+
+TIPS = (
         "1. 판 9장을 판 번호대로 놓고 (판 1 = 왼쪽 아래, 긴 변 90 cm 가 가로) 뒷면 이음매를 박스테이프로 붙임. 판 사이 틈이 없게 밀착.",
         "2. 판 1 왼쪽 아래 모서리가 (0, 0). 줄자는 판 가장자리를 따라 대고, 직각자로 수직선을 내려 점을 찍음.",
         "3. 직선: 시작점·끝점에 연필로 점 → 실을 팽팽하게 대거나 긴 자로 선을 긋고, 테이프 가운데를 선에 맞춰 붙임.",
@@ -218,14 +235,8 @@ def tables(pdf):
         "   주차칸 오른쪽 노란 선 (x 107) 과 섬 D 오른쪽 흰 선 (x 108) 은 거의 겹침 → 노랑을 먼저, 흰색을 바로 옆에 붙임.",
         "8. 경사로 (갈색) 자리의 선 (A1 바깥 아래 변, C1 섬 C 아래 변과 C6 모서리 끝부분, S5 정지선) 은 경사로를 놓은 뒤 경사로 윗면 위에 붙임.",
         "9. 신호등 기둥 A (98, 50) · B (150, 50) 은 섬 위. 팔 26 cm 가 교차로 쪽 길 가운데 위로 오게 돌림.",
-        "10. 바닥에 흰 종이·반사되는 물건이 남지 않게 (차 카메라가 흰 선으로 봄). 형광등 반사가 심하면 판을 살짝 무광으로 (검정 무광 스프레이).",
-    )
-    y -= .07
-    for t in tips:
-        fig.text(.06, y, t, fontsize=8.8)
-        y -= .036
-    pdf.savefig(fig)
-    plt.close(fig)
+    "10. 바닥에 흰 종이·반사되는 물건이 남지 않게 (차 카메라가 흰 선으로 봄). 형광등 반사가 심하면 판을 살짝 무광으로 (검정 무광 스프레이).",
+)
 
 
 def ramp(pdf, t=0.5):
@@ -300,6 +311,37 @@ def ramp(pdf, t=0.5):
     plt.close(fig)
 
 
+def export_html(t=0.5):
+    """docs/index.html 의 /*SHEET*/ … /*ENDSHEET*/ 사이를 제작표 JSON 으로 바꿈 (3D 설명서 코스 탭 '제작표')."""
+    import json
+    import re
+    x0, up, flat, hgt = (cm(v) for v in sim.RAMP)
+    slope, ang = hgt / up, degrees(atan2(hgt, up))
+    d0 = (t / cos(radians(ang))) / slope
+    L = 2 * up + flat
+    ramp = [("전체", f"길이 {f(L)} × 폭 {f(2 * RH + 4)} cm, 높이 {f(hgt)} cm (경사 {slope * 100:.0f}% = {ang:.1f}°)"),
+            ("구성", f"오르막 {f(up)} · 평지 {f(flat)} (가운데 정지선 S5) · 내리막 {f(up)}"),
+            ("놓는 자리", f"왼쪽 아래 ({f(x0)}, {f(YS[0] - RH - 2)}) → 오른쪽 위 ({f(x0 + L)}, {f(YS[0] + RH + 2)})"),
+            ("윗판 3장 (폭 36)", f"오르막 {hypot(up, hgt):.1f} · 평지 {f(flat)} · 내리막 {hypot(up, hgt):.1f} cm"),
+            ("갈빗대 4개", f"사다리꼴 밑변 {f(L - 2 * d0)} · 윗변 {f(flat)} · 높이 {f(hgt - t)} — 꼭짓점 (0, 0), ({f(up - d0)}, {f(hgt - t)}), "
+                          f"({f(up + flat - d0)}, {f(hgt - t)}), ({f(L - 2 * d0)}, 0)"),
+            ("갈빗대 자리", f"폭 36 안에 4개 (양 끝 + 가운데 약 11 cm 간격), 경사로 양 끝에서 {f(d0)} cm 안쪽부터"),
+            ("폼보드 두께", f"{f(t * 10)} mm 기준. 다르면 갈빗대 높이 = {f(hgt)} − 두께")]
+    steps = ["1. 윗판 3장과 갈빗대 4개를 위 치수로 자름 (칼은 새 날, 쇠자).",
+             "2. 갈빗대를 세워 놓고 평지 판을 윗변에 본드로 붙인 뒤, 오르막·내리막 판을 비스듬히 붙임. 판이 만나는 모서리는 칼로 살짝 비스듬히 깎아 틈 없이.",
+             "3. 바닥에 닿는 양 끝을 칼·사포로 얇게 깎아 턱을 없앰 (뒤 볼캐스터 지름 2.4 cm 가 걸리지 않게).",
+             "4. 이음매를 검정 테이프로 덮고, 코스 자리에 놓아 양면테이프로 고정 (판 2·3 이음매 x 180 을 걸침).",
+             "5. 경사로 윗면에 흰 선 3개: 바깥 테두리 A1 (y 4) · 섬 C 아래 선 C1 (y 36) 을 이어 붙이고, 정지선 S5 를 평지 가운데 (x 181) 에.",
+             "확인: 평지에서 3초 멈췄다가 출발 — 뒤로 5 cm 넘게 밀리면 감점. 바퀴가 미끄러지면 윗판에 무광 스프레이."]
+    data = dict(rows=table_rows(), totals=totals(), tips=list(TIPS), ramp=ramp, steps=steps)
+    html = Path(__file__).parent / "docs" / "index.html"
+    s = html.read_text(encoding="utf-8")
+    js = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
+    s, n = re.subn(r"/\*SHEET\*/.*?/\*ENDSHEET\*/", lambda _: f"/*SHEET*/{js}/*ENDSHEET*/", s, flags=re.S)
+    assert n == 1, "docs/index.html 에 /*SHEET*/…/*ENDSHEET*/ 표시가 없음"
+    html.write_text(s, encoding="utf-8", newline="\n")
+
+
 def main():
     build()
     assert len({e["id"] for e in E}) == len(E), "번호 중복"
@@ -307,6 +349,7 @@ def main():
         overview(pdf)
         tables(pdf)
         ramp(pdf)
+    export_html()
     print(OUT, len(E), "pieces")
 
 
