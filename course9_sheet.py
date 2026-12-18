@@ -333,7 +333,19 @@ def export_html(t=0.5):
              "4. 이음매를 검정 테이프로 덮고, 코스 자리에 놓아 양면테이프로 고정 (판 2·3 이음매 x 180 을 걸침).",
              "5. 경사로 윗면에 흰 선 3개: 바깥 테두리 A1 (y 4) · 섬 C 아래 선 C1 (y 36) 을 이어 붙이고, 정지선 S5 를 평지 가운데 (x 181) 에.",
              "확인: 평지에서 3초 멈췄다가 출발 — 뒤로 5 cm 넘게 밀리면 감점. 바퀴가 미끄러지면 윗판에 무광 스프레이."]
-    data = dict(rows=table_rows(), totals=totals(), tips=list(TIPS), ramp=ramp, steps=steps)
+    r2 = lambda v: round(float(v), 2)
+    els = []
+    for e in E:
+        g = dict(id=e["id"], c=e["c"], w=e["w"], k=e["kind"], L=r2(e["L"]), n=e["note"])
+        if e["kind"] == "line":
+            g["p"] = [[r2(v) for v in e["a"]], [r2(v) for v in e["b"]]]
+        elif e["kind"] == "arc":
+            g.update(o=[r2(v) for v in e["ctr"]], r=r2(e["r"]), t=[r2(e["t0"]), r2(e["t1"])])
+        else:
+            g["p"] = [[r2(v) for v in q] for q in e["pts"]]
+        els.append(g)
+    rnum = dict(x0=x0, y0=YS[0] - RH - 2, up=up, flat=flat, h=hgt, W=2 * RH + 4, t=t, d0=r2(d0), sl=r2(hypot(up, hgt)))
+    data = dict(rows=table_rows(), totals=totals(), tips=list(TIPS), ramp=ramp, steps=steps, els=els, rnum=rnum)
     html = Path(__file__).parent / "docs" / "index.html"
     s = html.read_text(encoding="utf-8")
     js = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
