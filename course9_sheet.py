@@ -314,6 +314,45 @@ def ramp(pdf, t=0.5):
     plt.close(fig)
 
 
+def drawing_shapes():
+    """도형 목록 [이름, 종류, x0, y0, x1, y1, 설명] (cm) + 네 변의 치수 사슬. 종류: rect · line(가는 사각형) · dia(마름모) · pole · arrow."""
+    r1 = lambda v: round(float(v), 2)
+    x0b, x1b, y0b, y1b = XS[0] - RH, XS[2] + RH, YS[0] - RH, YS[2] + RH
+    isl = {n: (XS[i] + RH, YS[j] + RH, XS[i + 1] - RH, YS[j + 1] - RH) for n, i, j in (("B", 0, 0), ("C", 1, 0), ("D", 0, 1), ("F", 1, 1))}
+    ax0, ax1, alen = (cm(v) for v in sim.PARK_ALLEY)
+    by0, by1, bd = (cm(v) for v in sim.PARK_BAY)
+    yt = YS[2] - RH
+    x0, up, flat, hgt = (cm(v) for v in sim.RAMP)
+    cx, cy = XS[1], YS[1]
+    S = [["바깥 테두리", "rect", x0b, y0b, x1b, y1b, "흰 선, 길은 이 안쪽"]]
+    S += [[f"섬 {n}", "rect", *b, "흰 선 사각형 (안쪽은 길 아님)"] for n, b in isl.items()]
+    S += [["주차 통로", "rect", ax0, yt - alen, ax1, yt, "노랑 선, 위쪽은 열림 (위 길과 이어짐)"],
+          ["주차칸", "rect", ax1, by0, ax1 + bd, by1, "노랑 선, 왼쪽은 열림 (통로와 이어짐)"],
+          ["주차 확인선", "line", ax1 + bd * .7 - 1.5, by0, ax1 + bd * .7 + 1.5, by1, "흰 3cm"],
+          ["경사로", "rect", x0, YS[0] - RH - 2, x0 + 2 * up + flat, YS[0] + RH + 2, f"높이 {f(hgt)}: 오르막 {f(up)} · 평지 {f(flat)} · 내리막 {f(up)}"],
+          ["경사로 정지선", "line", x0 + up + flat / 2 - 2, y0b, x0 + up + flat / 2 + 2, YS[0] + RH, "흰 4cm (경사로 평지 위)"],
+          ["정차금지", "rect", cx - 11, cy - 11, cx + 11, cy + 11, "노랑 사각형 + 빗금 7줄 (5.5 간격)"]]
+    stripes = np.arange(-RH + 3.5, RH, 7)
+    S += [["횡단보도 (동)", "rect", cx + RH + 2, cy + stripes[0] - 1.75, cx + RH + 17, cy + stripes[-1] + 1.75, "흰 줄 5개: 길이 15 · 폭 3.5 · 간격 7"],
+          ["횡단보도 (북)", "rect", cx - stripes[-1] - 1.75, cy + RH + 2, cx - stripes[0] + 1.75, cy + RH + 17, "흰 줄 5개: 길이 15 · 폭 3.5 · 간격 7"],
+          ["정지선 (동)", "line", cx + RH + XW - 4, cy - RH, cx + RH + XW, cy + RH, "흰 4cm"],
+          ["정지선 (북)", "line", cx - RH, cy + RH + XW - 4, cx + RH, cy + RH + XW, "흰 4cm"],
+          ["마름모 (동)", "dia", cx + RH + XW + 5, cy - 3, cx + RH + XW + 15, cy + 3, "흰 1.2cm 선"],
+          ["마름모 (북)", "dia", cx - 3, cy + RH + XW + 5, cx + 3, cy + RH + XW + 15, "흰 1.2cm 선"],
+          ["출발선", "line", cm(sim.START_X) - 2, y0b, cm(sim.START_X) + 2, YS[0] + RH, "흰 4cm"],
+          ["도착선", "line", x0b, cm(sim.FINISH_Y) - 2, XS[0] + RH, cm(sim.FINISH_Y) + 2, "흰 4cm"],
+          ["직진 화살표", "arrow", 72, YS[0] - 4, 92, YS[0] + 4, "흰 2.5cm, 길이 20, 머리 6 × 8"],
+          ["신호등 기둥 A", "pole", 97, 49, 99, 51, "동쪽에서 오는 차가 봄, 높이 33"],
+          ["신호등 기둥 B", "pole", 149, 49, 151, 51, "북쪽에서 오는 차가 봄, 높이 33"]]
+    S = [[n, k, *(r1(v) for v in (a, b, c, d)), memo] for n, k, a, b, c, d, memo in S]
+    xs_k = sorted({0, x0b, *(v for b in isl.values() for v in (b[0], b[2])), x1b, 270})
+    ys_k = sorted({0, y0b, *(v for b in isl.values() for v in (b[1], b[3])), y1b, 180})
+    xs_f = [ax0, ax1, ax1 + bd, cx - 11, cx + 11, x0, x0 + up, x0 + up + flat, x0 + 2 * up + flat]
+    ys_f = [YS[0] - RH - 2, YS[0] + RH + 2, cm(sim.FINISH_Y), cy - 11, cy + 11, yt - alen, by0, by1]
+    chains = dict(bottom=[r1(v) for v in xs_k], left=[r1(v) for v in ys_k], top=sorted({r1(v) for v in xs_f}), right=sorted({r1(v) for v in ys_f}))
+    return S, chains
+
+
 def export_html(t=0.5):
     """docs/index.html 의 /*SHEET*/ … /*ENDSHEET*/ 사이를 제작표 JSON 으로 바꿈 (3D 설명서 코스 탭 '제작표')."""
     import json
@@ -348,7 +387,8 @@ def export_html(t=0.5):
             g["p"] = [[r2(v) for v in q] for q in e["pts"]]
         els.append(g)
     rnum = dict(x0=x0, y0=YS[0] - RH - 2, up=up, flat=flat, h=hgt, W=2 * RH + 4, t=t, d0=r2(d0), sl=r2(hypot(up, hgt)))
-    data = dict(rows=table_rows(), totals=totals(), tips=list(TIPS), ramp=ramp, steps=steps, els=els, rnum=rnum)
+    shapes, chains = drawing_shapes()
+    data = dict(rows=table_rows(), totals=totals(), tips=list(TIPS), ramp=ramp, steps=steps, els=els, rnum=rnum, shapes=shapes, chains=chains)
     html = Path(__file__).parent / "docs" / "index.html"
     s = html.read_text(encoding="utf-8")
     js = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
