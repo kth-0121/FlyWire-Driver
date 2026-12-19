@@ -1030,7 +1030,7 @@ function tapePage(P) {                 // 판 1장 도면: 테이프 = 실제 �
     const xs = new Set([0, W]), ys = new Set([0, H]), r1 = v => Math.round(v * 2) / 2;
     P.pieces.forEach(([id, c, w, ax, ay, bx, by]) => { if (/^Z[2-8]$|^[XY]7$/.test(id)) return; const vert = Math.abs(ax - bx) < .05, hor = Math.abs(ay - by) < .05;
       if (vert) xs.add(r1(ax)); if (hor) ys.add(r1(ay)); if (hor) { xs.add(r1(ax)); xs.add(r1(bx)); } if (vert) { ys.add(r1(ay)); ys.add(r1(by)); } });
-    const chain = (vals, hz) => { const v = [...vals].sort((a, b) => a - b).filter((x, i, a) => !i || x - a[i - 1] > .4);
+    const chain = (vals, hz) => { const v = [...vals].sort((a, b) => a - b).reduce((o, x) => (!o.length || x - o[o.length - 1] >= 1.5 || x >= (hz ? W : H) - .01 ? (o.length && x - o[o.length - 1] < 1.5 && o.pop(), o.push(x)) : 0, o), []);   // 1.5cm 안쪽으로 붙은 위치는 하나로
       g.strokeStyle = "rgba(53,194,255,.45)"; g.lineWidth = .1; g.setLineDash([.8, .8]); v.forEach(q => hz ? ln(q, -6, q, H) : ln(-6, q, W, q)); g.setLineDash([]);
       for (let i = 0; i + 1 < v.length; i++) { const a = v[i], b = v[i + 1], d = b - a; if (d < .4) continue;
         g.strokeStyle = g.fillStyle = "#1673a8"; g.lineWidth = .16; hz ? ln(a, -4.5, b, -4.5) : ln(-4.5, a, -4.5, b);
