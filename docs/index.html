@@ -1005,7 +1005,16 @@ function tapePage(P) {
     nb.forEach(([s_, n, v]) => { if (!v) return; const txt = `${n}: 판 ${v}`; s_ === 0 ? T(g, txt, -3.6, H / 2, 1.9, { c: "#35c2ff", rot: PI / 2 }) : s_ === 1 ? T(g, txt, W + 3.6, H / 2, 1.9, { c: "#35c2ff", rot: -PI / 2 }) : 0; });
     P.pieces.forEach(([id, c, w, ax, ay, bx, by, L, memo]) => { const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
       g.save(); g.translate(ax, ay); g.rotate(Math.atan2(dy, dx)); g.fillStyle = c === "y" ? "#f2b800" : "#f4f4f0"; g.fillRect(0, -w / 2, len, w); g.restore(); });
-    P.pieces.forEach(([id, c, w, ax, ay, bx, by, L, memo]) => { const mx = (ax + bx) / 2, my = (ay + by) / 2, vert = Math.abs(bx - ax) < Math.abs(by - ay), short = L < 18;
+    // 촘촘한 무리 (횡단보도 줄 · 빗금 · 정차금지 네모 · 마름모) 는 이름표 하나로
+    const fam = id => /^[XY][2-6]$/.test(id) ? id[0] + "줄" : /^Z[2-8]$/.test(id) ? "빗금" : id === "Z1" || /^[XY]7$/.test(id) ? id : null;
+    const fams = new Map(); P.pieces.forEach(q => { const f_ = fam(q[0]); if (f_) { if (!fams.has(f_)) fams.set(f_, []); fams.get(f_).push(q); } });
+    fams.forEach((qs, f_) => { const xs = qs.flatMap(q => [q[3], q[5]]), ys = qs.flatMap(q => [q[4], q[6]]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+      const col = qs[0][1] === "y" ? "#8a6a00" : "#c0392b", Ls = [...new Set(qs.map(q => f1(q[7])))];
+      if (f_ === "빗금") { qs.forEach(q => tagText(g, f1(q[7]), (q[3] + q[5]) / 2, (q[4] + q[6]) / 2, 2.1, col)); tagText(g, `빗금 ${qs.length}개 · 너비 ${f1(qs[0][2])}`, cx, Math.max(...ys) + 3, 1.6, "#555"); return; }
+      const name = f_.endsWith("줄") ? "횡단보도 줄" : f_ === "Z1" ? "정차금지 네모 변" : "마름모 변";
+      tagText(g, Ls.length === 1 ? `${Ls[0]} × ${qs.length}` : Ls.join(" / "), cx, cy, 3.2, col);
+      tagText(g, `${name} · 너비 ${f1(qs[0][2])}`, cx, cy - 3, 1.5, "#555"); });
+    P.pieces.forEach(([id, c, w, ax, ay, bx, by, L, memo]) => { if (fam(id)) return; const mx = (ax + bx) / 2, my = (ay + by) / 2, vert = Math.abs(bx - ax) < Math.abs(by - ay), short = L < 18;
       const off = Math.max(w / 2 + 2.6, 3.2), nx = vert ? off * (mx > W / 2 ? -1 : 1) : 0, ny = vert ? 0 : off * (my > H / 2 ? -1 : 1);
       tagText(g, `${f1(L)}`, mx + nx, my + ny, short ? 2.8 : 3.8, c === "y" ? "#8a6a00" : "#c0392b");
       const sub = `${id} · 너비 ${f1(w)}` + (memo ? ` · ${memo}` : "");
