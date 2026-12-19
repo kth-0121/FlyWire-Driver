@@ -1011,15 +1011,14 @@ function tapePage(P) {
     fams.forEach((qs, f_) => { const xs = qs.flatMap(q => [q[3], q[5]]), ys = qs.flatMap(q => [q[4], q[6]]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
       const col = qs[0][1] === "y" ? "#8a6a00" : "#c0392b", Ls = [...new Set(qs.map(q => f1(q[7])))];
       if (f_ === "빗금") { qs.forEach(q => tagText(g, f1(q[7]), (q[3] + q[5]) / 2, (q[4] + q[6]) / 2, 2.1, col)); tagText(g, `빗금 ${qs.length}개 · 너비 ${f1(qs[0][2])}`, cx, Math.max(...ys) + 3, 1.6, "#555"); return; }
-      const name = f_.endsWith("줄") ? "횡단보도 줄" : f_ === "Z1" ? "정차금지 네모 변" : "마름모 변";
-      tagText(g, Ls.length === 1 ? `${Ls[0]} × ${qs.length}` : Ls.join(" / "), cx, cy, 3.2, col);
-      tagText(g, `${name} · 너비 ${f1(qs[0][2])}`, cx, cy - 3, 1.5, "#555"); });
+      const name = f_.endsWith("줄") ? "횡단보도 줄" : f_ === "Z1" ? "정차금지 네모 변" : "마름모 변", by_ = f_ === "Z1" || f_.endsWith("줄") ? Math.min(...ys) - 3.4 : cy;
+      tagText(g, (Ls.length === 1 ? `${Ls[0]} × ${qs.length}` : Ls.join(" / ")) + `  ${name} · 너비 ${f1(qs[0][2])}`, cx, by_, 2.2, col); });
     P.pieces.forEach(([id, c, w, ax, ay, bx, by, L, memo]) => { if (fam(id)) return; const mx = (ax + bx) / 2, my = (ay + by) / 2, vert = Math.abs(bx - ax) < Math.abs(by - ay), short = L < 18;
       const off = Math.max(w / 2 + 2.6, 3.2), nx = vert ? off * (mx > W / 2 ? -1 : 1) : 0, ny = vert ? 0 : off * (my > H / 2 ? -1 : 1);
       tagText(g, `${f1(L)}`, mx + nx, my + ny, short ? 2.8 : 3.8, c === "y" ? "#8a6a00" : "#c0392b");
       const sub = `${id} · 너비 ${f1(w)}` + (memo ? ` · ${memo}` : "");
       tagText(g, sub, mx + nx * (vert ? 2.2 : 1), my + ny * (vert ? 1 : 1.95), 1.5, "#555");
-      if (!short && (vert || Math.abs(ay - by) < .05)) { const d = vert ? Math.min(ax, W - ax) : Math.min(ay, H - ay), side = vert ? (ax < W - ax ? "왼쪽" : "오른쪽") : (ay < H - ay ? "아래" : "위");
+      if (L >= 40 && (vert || Math.abs(ay - by) < .05)) { const d = vert ? Math.min(ax, W - ax) : Math.min(ay, H - ay), side = vert ? (ax < W - ax ? "왼쪽" : "오른쪽") : (ay < H - ay ? "아래" : "위");
         if (d > .05 && d < W) T(g, `${side} 가장자리에서 ${f1(d)}`, mx + nx * (vert ? 3.4 : 1) , my + ny * (vert ? 1 : 2.8), 1.4, { c: "#999", rot: 0, f: '"IBM Plex Sans KR", sans-serif' }); } });
   }, 14);
   const o = new THREE.Mesh(new THREE.PlaneGeometry(90 + 2 * m, 60 + 2 * m), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false }));
