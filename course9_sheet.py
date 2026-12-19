@@ -353,6 +353,56 @@ def drawing_shapes():
     return S, chains
 
 
+def board_pages():
+    """판 9장 각각에 붙일 테이프 조각: [번호, 색, 너비, ax, ay, bx, by (판 왼쪽 아래 기준 cm), 길이, 메모].
+    판 경계에서 자름. 판 이음매 위에 놓인 선은 아래·왼쪽 판에 넣음 (테이프 반은 이웃 판에 걸침)."""
+    def clip(a, b, x0, y0, x1, y1):                                   # Liang–Barsky
+        (ax, ay), (bx, by) = a, b
+        dx, dy, t0, t1 = bx - ax, by - ay, 0.0, 1.0
+        for p, q in ((-dx, ax - x0), (dx, x1 - ax), (-dy, ay - y0), (dy, y1 - ay)):
+            if abs(p) < 1e-9:
+                if q < -1e-9:
+                    return None
+            else:
+                r = q / p
+                if p < 0:
+                    t0 = max(t0, r)
+                else:
+                    t1 = min(t1, r)
+        return None if t0 > t1 - 1e-9 else ((ax + t0 * dx, ay + t0 * dy), (ax + t1 * dx, ay + t1 * dy))
+    x0r, up, flat, _ = (cm(v) for v in sim.RAMP)
+    ramp_box = (x0r, YS[0] - RH - 2, x0r + 2 * up + flat, YS[0] + RH + 2)
+    pages = []
+    for j in range(3):
+        for i in range(3):
+            bx0, by0, bx1, by1 = 90 * i, 60 * j, 90 * i + 90, 60 * j + 60
+            pcs = []
+            for e in E:
+                segs = [(e["a"], e["b"])] if e["kind"] == "line" else list(zip(e["pts"], e["pts"][1:]))
+                for a, b in segs:
+                    c = clip(a, b, bx0, by0, bx1, by1)
+                    if not c:
+                        continue
+                    (ax, ay), (bx, by) = c
+                    L = hypot(bx - ax, by - ay)
+                    if L < .5:
+                        continue
+                    on_low = (abs(ay - by0) < 1e-6 and abs(by - by0) < 1e-6 and by0 > 0) or (abs(ax - bx0) < 1e-6 and abs(bx - bx0) < 1e-6 and bx0 > 0)
+                    if on_low:                                         # 아래·왼쪽 이음매 위 선 → 아래·왼쪽 판 몫
+                        continue
+                    seam = (abs(ay - by1) < 1e-6 and abs(by - by1) < 1e-6 and by1 < 180) or (abs(ax - bx1) < 1e-6 and abs(bx - bx1) < 1e-6 and bx1 < 270)
+                    rx0, ry0, rx1, ry1 = ramp_box
+                    on_ramp = min(ax, bx) < rx1 and max(ax, bx) > rx0 and min(ay, by) < ry1 and max(ay, by) > ry0
+                    memo = "이음매 위 (반은 이웃 판)" if seam else ""
+                    if on_ramp:                                        # 경사로에 걸친 구간만 알려 줌 (그 부분은 경사로 윗면에 붙임)
+                        lo, hi = max(min(ax, bx), rx0) - bx0, min(max(ax, bx), rx1) - bx0
+                        full = lo <= min(ax, bx) - bx0 + .01 and hi >= max(ax, bx) - bx0 - .01
+                        memo = (memo + " · " if memo else "") + ("경사로 위에 붙임" if full else f"왼쪽에서 {f(round(lo, 1))}~{f(round(hi, 1))} cm 는 경사로 위")
+                    pcs.append([e["id"], e["c"], e["w"], round(ax - bx0, 2), round(ay - by0, 2), round(bx - bx0, 2), round(by - by0, 2), round(L, 1), memo])
+            pages.append(dict(k=j * 3 + i + 1, x0=bx0, y0=by0, pieces=pcs))
+    return pages
+
+
 def export_html(t=0.3):
     """docs/index.html 의 /*SHEET*/ … /*ENDSHEET*/ 사이를 제작표 JSON 으로 바꿈 (3D 설명서 코스 탭 '제작표')."""
     import json
@@ -388,7 +438,7 @@ def export_html(t=0.3):
         els.append(g)
     rnum = dict(x0=x0, y0=YS[0] - RH - 2, up=up, flat=flat, h=hgt, W=2 * RH + 4, t=t, d0=r2(d0), sl=r2(hypot(up, hgt)))
     shapes, chains = drawing_shapes()
-    data = dict(rows=table_rows(), totals=totals(), tips=list(TIPS), ramp=ramp, steps=steps, els=els, rnum=rnum, shapes=shapes, chains=chains)
+    data = dict(rows=table_rows(), totals=totals(), tips=list(TIPS), ramp=ramp, steps=steps, els=els, rnum=rnum, shapes=shapes, chains=chains, pages=board_pages())
     html = Path(__file__).parent / "docs" / "index.html"
     s = html.read_text(encoding="utf-8")
     js = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
