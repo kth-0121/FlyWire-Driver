@@ -178,7 +178,7 @@ def table_rows():
         else:
             how = "끝 " + t if e["kind"] == "line" else "→ " + t
         bd = sorted({board(*p) for p in pts} | ({board(*e["ctr"])} if e["kind"] == "arc" and False else set()))
-        rows.append((e["id"], f"{NAME[e['c']]} {f(e['w'])}", {"line": "직선", "arc": "곡선", "poly": "꺾은선"}[e["kind"]],
+        rows.append((e["id"], f"{NAME[e['c']]} 선 너비 {f(e['w'])}cm", {"line": "직선", "arc": "곡선", "poly": "꺾은선"}[e["kind"]],
                      "시작 " + s, how, f"{e['L']:.1f}", ",".join(map(str, bd)), e["note"]))
     return rows
 
@@ -187,7 +187,7 @@ def totals():
     tot = {}
     for e in E:
         tot[(e["c"], e["w"])] = tot.get((e["c"], e["w"]), 0) + e["L"]
-    return [(f"{NAME[c]} {f(w)} cm 폭", f"{L / 100:.2f} m → {L * 1.2 / 100:.1f} m") for (c, w), L in sorted(tot.items(), key=lambda t: (t[0][0], -t[0][1]))]
+    return [(f"{NAME[c]} 선 너비 {f(w)} cm", f"{L / 100:.2f} m → {L * 1.2 / 100:.1f} m") for (c, w), L in sorted(tot.items(), key=lambda t: (t[0][0], -t[0][1]))]
 
 
 def tables(pdf):
@@ -198,7 +198,7 @@ def tables(pdf):
     xs = (.01, .055, .115, .16, .29, .62, .67, .71)
     for n, pg in enumerate(pages):
         fig = plt.figure(figsize=A4L)
-        fig.text(.5, .965, f"코스 제작표 ② 테이프 목록 ({n + 1}/{len(pages)}) — 좌표 (x, y) cm, 좌표 선이 테이프 폭 가운데", ha="center", fontsize=12, weight="bold")
+        fig.text(.5, .965, f"코스 제작표 ② 테이프 목록 ({n + 1}/{len(pages)}) — 좌표 (x, y) cm, 좌표 = 선 너비의 가운데", ha="center", fontsize=12, weight="bold")
         y = .92
         for x, h in zip(xs, head):
             fig.text(x, y, h, fontsize=8.5, weight="bold")
@@ -324,24 +324,24 @@ def drawing_shapes():
     yt = YS[2] - RH
     x0, up, flat, hgt = (cm(v) for v in sim.RAMP)
     cx, cy = XS[1], YS[1]
-    S = [["바깥 테두리", "rect", x0b, y0b, x1b, y1b, "흰 선, 길은 이 안쪽"]]
-    S += [[f"섬 {n}", "rect", *b, "흰 선 사각형 (안쪽은 길 아님)"] for n, b in isl.items()]
-    S += [["주차 통로", "rect", ax0, yt - alen, ax1, yt, "노랑 선, 위쪽은 열림 (위 길과 이어짐)"],
-          ["주차칸", "rect", ax1, by0, ax1 + bd, by1, "노랑 선, 왼쪽은 열림 (통로와 이어짐)"],
-          ["주차 확인선", "line", ax1 + bd * .7 - 1.5, by0, ax1 + bd * .7 + 1.5, by1, "흰 3cm"],
+    S = [["바깥 테두리", "rect", x0b, y0b, x1b, y1b, "흰 선 (선 너비 2cm), 길은 이 안쪽"]]
+    S += [[f"섬 {n}", "rect", *b, "흰 선 사각형 (선 너비 2cm, 안쪽은 길 아님)"] for n, b in isl.items()]
+    S += [["주차 통로", "rect", ax0, yt - alen, ax1, yt, "노랑 선 (선 너비 2cm), 위쪽은 열림"],
+          ["주차칸", "rect", ax1, by0, ax1 + bd, by1, "노랑 선 (선 너비 2cm), 왼쪽은 열림"],
+          ["주차 확인선", "line", ax1 + bd * .7 - 1.5, by0, ax1 + bd * .7 + 1.5, by1, "흰 선 너비 3cm"],
           ["경사로", "rect", x0, YS[0] - RH - 2, x0 + 2 * up + flat, YS[0] + RH + 2, f"높이 {f(hgt)}: 오르막 {f(up)} · 평지 {f(flat)} · 내리막 {f(up)}"],
-          ["경사로 정지선", "line", x0 + up + flat / 2 - 2, y0b, x0 + up + flat / 2 + 2, YS[0] + RH, "흰 4cm (경사로 평지 위)"],
-          ["정차금지", "rect", cx - 11, cy - 11, cx + 11, cy + 11, "노랑 사각형 + 빗금 7줄 (5.5 간격)"]]
+          ["경사로 정지선", "line", x0 + up + flat / 2 - 2, y0b, x0 + up + flat / 2 + 2, YS[0] + RH, "흰 선 너비 4cm (경사로 평지 위)"],
+          ["정차금지", "rect", cx - 11, cy - 11, cx + 11, cy + 11, "노랑 선 너비 1.5cm 사각형 + 빗금 7줄 (5.5 간격)"]]
     stripes = np.arange(-RH + 3.5, RH, 7)
-    S += [["횡단보도 (동)", "rect", cx + RH + 2, cy + stripes[0] - 1.75, cx + RH + 17, cy + stripes[-1] + 1.75, "흰 줄 5개: 길이 15 · 폭 3.5 · 간격 7"],
-          ["횡단보도 (북)", "rect", cx - stripes[-1] - 1.75, cy + RH + 2, cx - stripes[0] + 1.75, cy + RH + 17, "흰 줄 5개: 길이 15 · 폭 3.5 · 간격 7"],
-          ["정지선 (동)", "line", cx + RH + XW - 4, cy - RH, cx + RH + XW, cy + RH, "흰 4cm"],
-          ["정지선 (북)", "line", cx - RH, cy + RH + XW - 4, cx + RH, cy + RH + XW, "흰 4cm"],
-          ["마름모 (동)", "dia", cx + RH + XW + 5, cy - 3, cx + RH + XW + 15, cy + 3, "흰 1.2cm 선"],
-          ["마름모 (북)", "dia", cx - 3, cy + RH + XW + 5, cx + 3, cy + RH + XW + 15, "흰 1.2cm 선"],
-          ["출발선", "line", cm(sim.START_X) - 2, y0b, cm(sim.START_X) + 2, YS[0] + RH, "흰 4cm"],
-          ["도착선", "line", x0b, cm(sim.FINISH_Y) - 2, XS[0] + RH, cm(sim.FINISH_Y) + 2, "흰 4cm"],
-          ["직진 화살표", "arrow", 72, YS[0] - 4, 92, YS[0] + 4, "흰 2.5cm, 길이 20, 머리 6 × 8"],
+    S += [["횡단보도 (동)", "rect", cx + RH + 2, cy + stripes[0] - 1.75, cx + RH + 17, cy + stripes[-1] + 1.75, "흰 줄 5개: 길이 15 · 선 너비 3.5cm · 간격 7"],
+          ["횡단보도 (북)", "rect", cx - stripes[-1] - 1.75, cy + RH + 2, cx - stripes[0] + 1.75, cy + RH + 17, "흰 줄 5개: 길이 15 · 선 너비 3.5cm · 간격 7"],
+          ["정지선 (동)", "line", cx + RH + XW - 4, cy - RH, cx + RH + XW, cy + RH, "흰 선 너비 4cm"],
+          ["정지선 (북)", "line", cx - RH, cy + RH + XW - 4, cx + RH, cy + RH + XW, "흰 선 너비 4cm"],
+          ["마름모 (동)", "dia", cx + RH + XW + 5, cy - 3, cx + RH + XW + 15, cy + 3, "흰 선 너비 1.2cm"],
+          ["마름모 (북)", "dia", cx - 3, cy + RH + XW + 5, cx + 3, cy + RH + XW + 15, "흰 선 너비 1.2cm"],
+          ["출발선", "line", cm(sim.START_X) - 2, y0b, cm(sim.START_X) + 2, YS[0] + RH, "흰 선 너비 4cm"],
+          ["도착선", "line", x0b, cm(sim.FINISH_Y) - 2, XS[0] + RH, cm(sim.FINISH_Y) + 2, "흰 선 너비 4cm"],
+          ["직진 화살표", "arrow", 72, YS[0] - 4, 92, YS[0] + 4, "흰 선 너비 2.5cm, 길이 20, 머리 6 × 8"],
           ["신호등 기둥 A", "pole", 97, 49, 99, 51, "동쪽에서 오는 차가 봄, 높이 33"],
           ["신호등 기둥 B", "pole", 149, 49, 151, 51, "북쪽에서 오는 차가 봄, 높이 33"]]
     S = [[n, k, *(r1(v) for v in (a, b, c, d)), memo] for n, k, a, b, c, d, memo in S]
