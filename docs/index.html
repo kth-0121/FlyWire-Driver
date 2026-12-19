@@ -994,32 +994,49 @@ function buildRampDetail() {           // 경사로 속: 갈빗대 4개 + 윗판
 }
 // ── 테이프 붙이기 쪽: 보드롱 1장씩, 붙일 테이프 조각과 길이 (확대 없이 읽히게 판 하나를 화면에 꽉 채움)
 let tpOn = false, tpK = 1, tpOv = null;
-function tapePage(P) {
-  const m = 7, W = 90, H = 60;
+function tapePage(P) {                 // 판 1장 도면: 테이프 = 실제 너비로 그림, 길이 = 나란한 치수선, 위치 = 가장자리 직교 치수 사슬 (글 없음, 숫자만)
+  const m = 13, W = 90, H = 60;
   const t = pcbTex(W + 2 * m, H + 2 * m, "rgba(0,0,0,0)", g => { g.translate(m, m);
-    g.fillStyle = "rgba(20,20,22,.93)"; g.fillRect(-m, -m, W + 2 * m, H + 2 * m);
-    g.fillStyle = "#151517"; g.fillRect(0, 0, W, H); g.strokeStyle = "#35c2ff"; g.lineWidth = .4; g.setLineDash([2, 1.2]); g.strokeRect(0, 0, W, H); g.setLineDash([]);
-    T(g, `판 ${P.k} — 보드롱 90 × 60 한 장 (긴 변 가로)`, W / 2, H + 3.6, 2.6, { c: "#9fe3ff", w: 700, f: '"IBM Plex Sans KR", sans-serif' });
-    T(g, "숫자 = 그 테이프 조각의 길이 (cm) · 회색 작은 글자 = 판 가장자리까지 거리", W / 2, -3.6, 2, { c: "#bbb", f: '"IBM Plex Sans KR", sans-serif' });
-    const nb = [[0, "왼쪽", P.k % 3 !== 1 && P.k - 1], [1, "오른쪽", P.k % 3 !== 0 && P.k + 1], [2, "아래", P.k > 3 && P.k - 3], [3, "위", P.k < 7 && P.k + 3]];
-    nb.forEach(([s_, n, v]) => { if (!v) return; const txt = `${n}: 판 ${v}`; s_ === 0 ? T(g, txt, -3.6, H / 2, 1.9, { c: "#35c2ff", rot: PI / 2 }) : s_ === 1 ? T(g, txt, W + 3.6, H / 2, 1.9, { c: "#35c2ff", rot: -PI / 2 }) : 0; });
-    P.pieces.forEach(([id, c, w, ax, ay, bx, by, L, memo]) => { const dx = bx - ax, dy = by - ay, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
-      g.save(); g.translate(ax, ay); g.rotate(Math.atan2(dy, dx)); g.fillStyle = c === "y" ? "#f2b800" : "#f4f4f0"; g.fillRect(0, -w / 2, len, w); g.restore(); });
-    // 촘촘한 무리 (횡단보도 줄 · 빗금 · 정차금지 네모 · 마름모) 는 이름표 하나로
-    const fam = id => /^[XY][2-6]$/.test(id) ? id[0] + "줄" : /^Z[2-8]$/.test(id) ? "빗금" : id === "Z1" || /^[XY]7$/.test(id) ? id : null;
-    const fams = new Map(); P.pieces.forEach(q => { const f_ = fam(q[0]); if (f_) { if (!fams.has(f_)) fams.set(f_, []); fams.get(f_).push(q); } });
-    fams.forEach((qs, f_) => { const xs = qs.flatMap(q => [q[3], q[5]]), ys = qs.flatMap(q => [q[4], q[6]]), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
-      const col = qs[0][1] === "y" ? "#8a6a00" : "#c0392b", Ls = [...new Set(qs.map(q => f1(q[7])))];
-      if (f_ === "빗금") { qs.forEach(q => tagText(g, f1(q[7]), (q[3] + q[5]) / 2, (q[4] + q[6]) / 2, 2.1, col)); tagText(g, `빗금 ${qs.length}개 · 너비 ${f1(qs[0][2])}`, cx, Math.max(...ys) + 3, 1.6, "#555"); return; }
-      const name = f_.endsWith("줄") ? "횡단보도 줄" : f_ === "Z1" ? "정차금지 네모 변" : "마름모 변", by_ = f_ === "Z1" || f_.endsWith("줄") ? Math.min(...ys) - 3.4 : cy;
-      tagText(g, (Ls.length === 1 ? `${Ls[0]} × ${qs.length}` : Ls.join(" / ")) + `  ${name} · 너비 ${f1(qs[0][2])}`, cx, by_, 2.2, col); });
-    P.pieces.forEach(([id, c, w, ax, ay, bx, by, L, memo]) => { if (fam(id)) return; const mx = (ax + bx) / 2, my = (ay + by) / 2, vert = Math.abs(bx - ax) < Math.abs(by - ay), short = L < 18;
-      const off = Math.max(w / 2 + 2.6, 3.2), nx = vert ? off * (mx > W / 2 ? -1 : 1) : 0, ny = vert ? 0 : off * (my > H / 2 ? -1 : 1);
-      tagText(g, `${f1(L)}`, mx + nx, my + ny, short ? 2.8 : 3.8, c === "y" ? "#8a6a00" : "#c0392b");
-      const sub = `${id} · 너비 ${f1(w)}` + (memo ? ` · ${memo}` : "");
-      tagText(g, sub, mx + nx * (vert ? 2.2 : 1), my + ny * (vert ? 1 : 1.95), 1.5, "#555");
-      if (L >= 40 && (vert || Math.abs(ay - by) < .05)) { const d = vert ? Math.min(ax, W - ax) : Math.min(ay, H - ay), side = vert ? (ax < W - ax ? "왼쪽" : "오른쪽") : (ay < H - ay ? "아래" : "위");
-        if (d > .05 && d < W) T(g, `${side} 가장자리에서 ${f1(d)}`, mx + nx * (vert ? 3.4 : 1) , my + ny * (vert ? 1 : 2.8), 1.4, { c: "#999", rot: 0, f: '"IBM Plex Sans KR", sans-serif' }); } });
+    const ln = (a, b, c, d) => { g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke(); };
+    const arrow = (x, y, ux, uy, s_ = 1.1) => { g.beginPath(); g.moveTo(x, y); g.lineTo(x - ux * s_ * 1.7 - uy * s_ * .55, y - uy * s_ * 1.7 + ux * s_ * .55); g.lineTo(x - ux * s_ * 1.7 + uy * s_ * .55, y - uy * s_ * 1.7 - ux * s_ * .55); g.closePath(); g.fill(); };
+    const num = (x, y, ang, txt, size, col, bg) => { if (ang > PI / 2 + .01 || ang <= -PI / 2 + .01) ang += PI;
+      g.save(); g.translate(x, y); g.rotate(ang); g.scale(1, -1); g.font = `700 ${size}px "IBM Plex Mono", monospace`; const tw = g.measureText(txt).width;
+      g.fillStyle = bg; g.fillRect(-tw / 2 - .5, -size * .62, tw + 1, size * 1.24); g.fillStyle = col; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(txt, 0, .05); g.restore(); };
+    // 치수선: a→b 와 나란히 off 만큼 떨어져, 양 끝 보조선 + 화살표 + 가운데 숫자
+    const dim = (ax, ay, bx, by, w, off, txt, col, size) => { const L = Math.hypot(bx - ax, by - ay), ux = (bx - ax) / L, uy = (by - ay) / L, nx = -uy, ny = ux;
+      const k = off >= 0 ? 1 : -1, o = off, p0 = [ax + nx * o, ay + ny * o], p1 = [bx + nx * o, by + ny * o];
+      g.strokeStyle = g.fillStyle = col; g.lineWidth = .16;
+      ln(ax + nx * k * (w / 2 + .3), ay + ny * k * (w / 2 + .3), p0[0] + nx * k * .9, p0[1] + ny * k * .9); ln(bx + nx * k * (w / 2 + .3), by + ny * k * (w / 2 + .3), p1[0] + nx * k * .9, p1[1] + ny * k * .9);
+      g.lineWidth = .22; ln(p0[0], p0[1], p1[0], p1[1]); if (L > 3.5) { arrow(p0[0], p0[1], -ux, -uy); arrow(p1[0], p1[1], ux, uy); }
+      num((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2, Math.atan2(uy, ux), txt, size, col, "#151517"); };
+    // 판 바탕
+    g.fillStyle = "rgba(246,246,240,.97)"; g.fillRect(-m, -m, W + 2 * m, H + 2 * m);
+    g.fillStyle = "#151517"; g.fillRect(0, 0, W, H);
+    T(g, `판 ${P.k}`, -m / 2 - 1, H + m / 2 + 1, 3.2, { c: "#1673a8", w: 700, f: '"IBM Plex Sans KR", sans-serif' });
+    T(g, "90", W / 2, H + m - 2.2, 2.4, { c: "#1673a8" }); T(g, "60", W + m - 2.2, H / 2, 2.4, { c: "#1673a8", rot: -PI / 2 });
+    const fam = id => /^[XY][2-6]$/.test(id) ? id[0] + "줄" : /^Z[2-8]$/.test(id) ? "빗금" : /^[XY]7$/.test(id) ? "마름모" : null;
+    // 테이프 (실제 너비)
+    P.pieces.forEach(([id, c, w, ax, ay, bx, by]) => { const L = Math.hypot(bx - ax, by - ay); g.save(); g.translate(ax, ay); g.rotate(Math.atan2(by - ay, bx - ax));
+      g.fillStyle = c === "y" ? "#f2b800" : "#f1f1ec"; g.fillRect(0, -w / 2, L, w); g.restore(); });
+    // 길이 치수선 (판 가운데 쪽으로 띄움). 무리는 대표 1개 + "×개수"
+    const seen = new Set();
+    P.pieces.forEach(([id, c, w, ax, ay, bx, by, L]) => { const f_ = fam(id), col = c === "y" ? "#ffd23d" : "#ff6b5e";
+      if (f_ && f_ !== "빗금") { if (seen.has(f_)) return; seen.add(f_); }
+      const n_ = f_ && f_ !== "빗금" ? P.pieces.filter(q => fam(q[0]) === f_).length : 1;
+      const ux = (bx - ax) / L, uy = (by - ay) / L, nx = -uy, ny = ux, mx = (ax + bx) / 2, my = (ay + by) / 2;
+      const toC = (W / 2 - mx) * nx + (H / 2 - my) * ny >= 0 ? 1 : -1, off = toC * (w / 2 + (f_ === "빗금" ? 1.2 : 2.8));
+      dim(ax, ay, bx, by, w, off, n_ > 1 ? `${f1(L)} ×${n_}` : f1(L), col, f_ === "빗금" || f_ === "마름모" ? 2 : L < 12 ? 2.4 : 3.1); });
+    // 위치: 가장자리 직교 치수 사슬 (아래 = 세로선·끝점의 x, 왼쪽 = 가로선·끝점의 y). 각 위치에서 가는 점선
+    const xs = new Set([0, W]), ys = new Set([0, H]), r1 = v => Math.round(v * 2) / 2;
+    P.pieces.forEach(([id, c, w, ax, ay, bx, by]) => { if (/^Z[2-8]$|^[XY]7$/.test(id)) return; const vert = Math.abs(ax - bx) < .05, hor = Math.abs(ay - by) < .05;
+      if (vert) xs.add(r1(ax)); if (hor) ys.add(r1(ay)); if (hor) { xs.add(r1(ax)); xs.add(r1(bx)); } if (vert) { ys.add(r1(ay)); ys.add(r1(by)); } });
+    const chain = (vals, hz) => { const v = [...vals].sort((a, b) => a - b).filter((x, i, a) => !i || x - a[i - 1] > .4);
+      g.strokeStyle = "rgba(53,194,255,.45)"; g.lineWidth = .1; g.setLineDash([.8, .8]); v.forEach(q => hz ? ln(q, -6, q, H) : ln(-6, q, W, q)); g.setLineDash([]);
+      for (let i = 0; i + 1 < v.length; i++) { const a = v[i], b = v[i + 1], d = b - a; if (d < .4) continue;
+        g.strokeStyle = g.fillStyle = "#1673a8"; g.lineWidth = .16; hz ? ln(a, -4.5, b, -4.5) : ln(-4.5, a, -4.5, b);
+        if (d > 3) { hz ? (arrow(a, -4.5, -1, 0, .7), arrow(b, -4.5, 1, 0, .7)) : (arrow(-4.5, a, 0, -1, .7), arrow(-4.5, b, 0, 1, .7)); }
+        num(hz ? (a + b) / 2 : -4.5, hz ? -4.5 : (a + b) / 2, hz ? 0 : PI / 2, f1(d), d < 4 ? 1.5 : 2, "#1673a8", "rgba(246,246,240,.97)"); } };
+    chain(xs, true); chain(ys, false);
   }, 14);
   const o = new THREE.Mesh(new THREE.PlaneGeometry(90 + 2 * m, 60 + 2 * m), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, depthTest: false }));
   o.position.set(P.x0 + 45, P.y0 + 30, 6); o.renderOrder = 20; return o;
@@ -1032,9 +1049,9 @@ function showTapePage(k) {
   pcNums.forEach(sp => sp.visible = !tpOn && !pcSel && $("tSheet").getAttribute("aria-pressed") !== "true");
   $("tpInfo").hidden = $("tpTable").hidden = !tpOn; if (!tpOn) { selectPiece(pcSel); return; }
   const cnt = new Map(); P.pieces.forEach(([id, c, w, , , , , L]) => { const key = `${c === "y" ? "노랑" : "흰"} 너비 ${f1(w)}cm × ${f1(L)}cm`; cnt.set(key, (cnt.get(key) || 0) + 1); });
-  $("tpInfo").textContent = `판 ${k}: 테이프 ${P.pieces.length}조각. 아래 표대로 미리 잘라 두고, 화면 그림 위치에 붙임. 판 경계를 넘는 선은 판마다 나눠 적음.`;
+  $("tpInfo").textContent = `판 ${k} (90 × 60). 빨강·노랑 화살표 숫자 = 그 테이프를 자를 길이 (cm). 파랑 = 판 가장자리에서 선까지 거리 (cm). 아래 표대로 미리 잘라 둠.`;
   $("tpTable").innerHTML = "<tr><th>테이프 (색 · 너비 × 길이)</th><th>개수</th></tr>" + [...cnt].sort((a, b) => a[0].localeCompare(b[0])).map(([s_, n]) => `<tr><td>${s_}</td><td>${n}</td></tr>`).join("");
-  const asp = stage.clientWidth / stage.clientHeight, needH = Math.max(80, 110 / asp), dist = needH / 2 / Math.tan(camera.fov * PI / 360);
+  const asp = stage.clientWidth / stage.clientHeight, needH = Math.max(88, 118 / asp), dist = needH / 2 / Math.tan(camera.fov * PI / 360);
   flyTo(course.localToWorld(V3(P.x0 + 45, P.y0 + 30, 6)), dist, V3(0, 1, .0001).normalize());
 }
 function selectPiece(k) {
