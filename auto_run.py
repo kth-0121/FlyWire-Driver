@@ -77,9 +77,10 @@ def main(url, port="COM9", limit=120, plan=None):
     if PLAN and PLAN[0].startswith("!"):        # "!left" = 지금 이미 가로선(모퉁이) 앞이니 출발하자마자 그 동작부터
         act = PLAN.pop(0)[1:]
         say(f"지금 자리에서: {act}")
-        if act in ("left", "right"):
-            send(command("w"), .35)
-            turn(act)
+        if act.rstrip("0") in ("left", "right"):   # "!right0" = 이미 모퉁이 선 바로 앞이니 더 들어가지 않고 바로 회전
+            if not act.endswith("0"):
+                send(command("w"), .35)
+            turn(act.rstrip("0"))
         elif act == "straight":
             send(steer_cmd(0, 125), .9)
         elif act == "stop3":                    # 정지선 앞: 3초 서고, 선이 없는 교차로를 곧게 건넘
