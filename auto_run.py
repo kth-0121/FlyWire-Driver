@@ -87,12 +87,21 @@ def main(url, port="COM9", limit=120, plan=None):
             send(command(" "), 3.0)
             send(steer_cmd(0, 125), CROSS_GO)
         ignore_until = time.time() + 1.2
-    seen_left, gone = 0.0, 0                     # 왼쪽 선을 최근에 본 시각, 가까운 띠에서 왼쪽 선이 사라진 프레임 수
+    seen_left, gone, mark = 0.0, 0, time.time()   # mark = 시간으로 정한 동작의 기준 시각                     # 왼쪽 선을 최근에 본 시각, 가까운 띠에서 왼쪽 선이 사라진 프레임 수
     try:
         while time.time() - t0 < limit:
             err, blocked, _, pts = lane(frame["img"])
             if time.time() < ignore_until:
                 blocked = False
+            if step < len(PLAN) and PLAN[step].startswith("@"):            # "@2.8:right" = 출발(또는 앞 동작) 뒤 2.8초 달린 자리에서 회전 (옆으로 열린 길을 카메라가 못 볼 때)
+                when, act = PLAN[step][1:].split(":")
+                if time.time() - mark >= float(when):
+                    step += 1
+                    say(f"{float(when):g}초 달린 자리 → {act}")
+                    snap(f"timed{step}_{act}")
+                    turn(act)
+                    ignore_until, mark = time.time() + 1.2, time.time()
+                    continue
             near_left = any(lx is not None for lx, _ in lane.last[2:5])     # 가운데~가까운 띠의 왼쪽 선
             if near_left:
                 seen_left, gone = time.time(), 0
