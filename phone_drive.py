@@ -27,7 +27,7 @@ import serial
 from PIL import Image, ImageTk
 
 SPEED, TURN = 150, 110                     # 직접 조종 세기 (-255~255)
-AUTO_SPEED, GAIN, MAX_TURN = 95, 0.9, 0.55   # 자동: 기본 세기, 조향 비례 이득, 최대 조향 (실물 보고 조정)
+AUTO_SPEED, GAIN, MAX_TURN = 125, 0.9, 0.55   # 자동: 기본 세기, 조향 비례 이득, 최대 조향 (실물 보고 조정)
 KEYS = {"w": (1, 1), "s": (-1, -1), "a": (-1, 1), "d": (1, -1)}
 ROI_TOP = .3                               # 화면 위 30% 아래만 봄 (먼 곳일수록 양쪽 선이 함께 보임). 가로 카메라 기준
 
