@@ -24,7 +24,7 @@ import serial
 from PIL import Image, ImageTk
 
 SPEED, TURN = 150, 110                     # 직접 조종 세기 (-255~255)
-AUTO_SPEED, GAIN, MAX_TURN = 105, 0.9, 0.55   # 자동: 기본 세기, 조향 비례 이득, 최대 조향 (실물 보고 조정)
+AUTO_SPEED, GAIN, MAX_TURN = 95, 0.9, 0.55   # 자동: 기본 세기, 조향 비례 이득, 최대 조향 (실물 보고 조정)
 KEYS = {"w": (1, 1), "s": (-1, -1), "a": (-1, 1), "d": (1, -1)}
 
 
@@ -46,14 +46,21 @@ class Lane:
 
     def __init__(self):
         self.width = None                  # 두 선 사이 너비 (픽셀, 띠마다), 한쪽만 보일 때 씀
+        self.off = False                   # 코스(검은 판) 가 화면 아래쪽에 거의 없음 = 코스 밖
 
     def __call__(self, bgr):
         h, w = bgr.shape[:2]
         roi = bgr[int(h * .55):]
         hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
         v, s = hsv[..., 2], hsv[..., 1]
-        otsu, _ = cv2.threshold(v, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-        white = (v > np.clip(otsu, 140, 220)) & (s < 70)       # 밝고 색이 옅은 것 = 흰 테이프
+        # 바닥(밝은 회색 타일)도 꽤 밝아서 밝기만으로는 테이프와 헷갈림 → 검은 판 위·가장자리의 밝은 것만 테이프로 봄
+        dark = (v < 150).astype(np.uint8)
+        board = cv2.dilate(cv2.morphologyEx(dark, cv2.MORPH_CLOSE, np.ones((31, 31), np.uint8)), np.ones((9, 9), np.uint8)) > 0
+        self.off = board[int(board.shape[0] * .6):].mean() < .3   # 가까운 쪽에 검은 판이 30% 도 안 보이면 코스 밖
+        if self.off:
+            return None, False, np.zeros_like(board), []
+        otsu, _ = cv2.threshold(v[board].reshape(-1, 1), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        white = (v > np.clip(otsu, 180, 225)) & (s < 60) & board   # 판 위에서 밝고 색이 옅은 것 = 흰 테이프
         bands = np.array_split(white, 5)                      # 위(먼 곳) → 아래(가까운 곳)
         if self.width is None:
             self.width = [w * .8] * len(bands)
@@ -64,8 +71,8 @@ class Lane:
         for i, b in enumerate(bands):
             cols = np.flatnonzero(b.mean(axis=0) > .15)
             mid = w / 2
-            left = cols[cols < mid - w * .15]                 # 가운데 30% 는 무시 (직진 화살표 같은 노면 표시)
-            right = cols[cols > mid + w * .15]
+            left = cols[cols < mid - w * .25]                 # 가운데 50% 는 무시 (직진 화살표 같은 노면 표시)
+            right = cols[cols > mid + w * .25]
             lx = left.max() if len(left) else None
             rx = right.min() if len(right) else None
             if lx is not None and rx is not None:
@@ -139,6 +146,8 @@ def main(url, port="COM5"):
                 blocked = False
             if blocked:
                 cmd, msg = command(" "), "앞에 가로선 → w 지나가기 · a/d 돌기 (누르고 있다가 떼면 다시 자동)"
+            elif lane.off:
+                cmd, msg = command(" "), "코스 밖 (검은 판이 안 보임) → 멈춤. w a s d 로 코스 안으로 옮겨 주세요"
             elif err is None:
                 cmd, msg = command(" "), "선이 안 보여서 멈춤 — w a s d 로 선이 보이게 옮겨 주세요"
             else:
@@ -182,8 +191,8 @@ def main(url, port="COM5"):
 
 if __name__ == "__main__":
     assert command("w") == b"150 150 0\n" and command("a") == b"-110 110 0\n" and command(" ") == command("x") == b"0 0 0\n"
-    assert steer_cmd(0) == b"105 105 0\n" and steer_cmd(1) == steer_cmd(.55)
-    test = np.zeros((640, 480, 3), np.uint8)
+    assert steer_cmd(0) == b"95 95 0\n" and steer_cmd(1) == steer_cmd(.55)
+    test = np.full((640, 480, 3), 60, np.uint8)       # 검은 판 (밝기 60)
     test[400:, 40:60] = 255
     test[400:, 420:440] = 255                     # 왼쪽·오른쪽 선이 가운데에 대칭 → 오차 ≈ 0
     e, blk, _, _ = Lane()(test)

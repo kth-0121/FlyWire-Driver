@@ -10,3 +10,4 @@ MUJOCO_LOG.TXT
 compare.log
 compare.err
 eval_*.log
+auto_run/

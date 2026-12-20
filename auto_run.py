@@ -1,0 +1,126 @@
+"""Claude 가 직접 몰아 보는 자동 주행 (뇌 없음): phone_drive.Lane 으로 차선 가운데를 따라가고,
+앞에 가로선이 나오면 정해 둔 순서(PLAN)대로 지나가거나 돈다. 화면 없이 돌고, 사건마다 기록·바닥 사진을 남김.
+
+python auto_run.py http://172.21.63.72:8080 COM9 [초]
+안전: 전체 시간 제한, 선을 2초 넘게 못 찾으면 멈춤, 끝나면 정지 명령. (Uno 도 0.5초 명령 없으면 스스로 멈춤)
+"""
+import sys
+import threading
+import time
+from pathlib import Path
+
+import cv2
+import numpy as np
+import serial
+
+from phone_drive import Lane, command, steer_cmd, GAIN
+
+# 출발선에서 코스 순서대로 만나는 가로선: ① 경사로 정지선 (3초 서고 지나감) ② 오른쪽 아래 모퉁이 좌회전
+# ③ 오른쪽 가운데 삼거리 좌회전 ④ 교차로 정지선 (지나감) — 여기까지 해 보고 멈춤
+PLAN = ["stop3", "left", "left", "straight"]
+LOG = Path(__file__).parent / "auto_run"
+
+
+def main(url, port="COM9", limit=120):
+    LOG.mkdir(exist_ok=True)
+    cap = cv2.VideoCapture(url.rstrip("/") + "/video")
+    assert cap.isOpened(), "카메라 영상을 못 엶"
+    frame = {"img": None, "t": 0}
+
+    def grab():
+        while True:
+            ok, f = cap.read()
+            if ok:
+                frame["img"], frame["t"] = f, time.time()
+    threading.Thread(target=grab, daemon=True).start()
+    uno = serial.Serial(port, 9600, timeout=0, write_timeout=1)
+    time.sleep(.5)
+    lane, step, lost, t0, log = Lane(), 0, 0.0, time.time(), open(LOG / "log.txt", "w", encoding="utf-8")
+
+    def say(msg):
+        line = f"{time.time() - t0:6.1f}s  {msg}"
+        print(line, flush=True)
+        log.write(line + "\n")
+        log.flush()
+
+    def snap(tag):
+        f = frame["img"]
+        if f is not None:
+            cv2.imwrite(str(LOG / f"{time.time() - t0:05.1f}_{tag}.jpg"), f[int(f.shape[0] * .55):])   # 바닥 부분만
+
+    def send(cmd, dur=0.05):
+        end = time.time() + dur
+        while time.time() < end:
+            uno.write(cmd)
+            time.sleep(.05)
+
+    def turn(side):
+        """제자리 회전: 0.7초는 무조건 돌고, 그 뒤 두 선이 가운데 가까이 보이면 멈춤 (최대 3초)."""
+        cmd = command("a" if side == "left" else "d")
+        start = time.time()
+        while time.time() - start < 3.0:
+            send(cmd)
+            if time.time() - start > .7 and frame["img"] is not None:
+                err, blocked, _, pts = lane(frame["img"])
+                if err is not None and abs(err) < .3 and not blocked and len(pts) >= 2:
+                    break
+        send(command(" "), .2)
+        say(f"{'왼쪽' if side == 'left' else '오른쪽'} 회전 끝 ({time.time() - start:.1f}s)")
+
+    while frame["img"] is None and time.time() - t0 < 10:
+        time.sleep(.1)
+    say("출발")
+    snap("start")
+    ignore_until = time.time() + 1.5           # 출발선 위에서 시작하므로 처음 1.5초는 가로선 무시
+    try:
+        while time.time() - t0 < limit:
+            err, blocked, _, pts = lane(frame["img"])
+            if time.time() < ignore_until:
+                blocked = False
+            if blocked:
+                send(command(" "), .3)
+                if step >= len(PLAN):
+                    say("계획한 가로선을 다 지남 → 멈춤")
+                    snap("end")
+                    break
+                act = PLAN[step]
+                step += 1
+                say(f"가로선 {step}: {act}")
+                snap(f"line{step}_{act}")
+                if act == "stop3":
+                    send(command(" "), 3.0)
+                    send(steer_cmd(0, 110), 1.0)
+                elif act == "straight":
+                    send(command(" "), 1.0)
+                    send(steer_cmd(0, 105), .9)
+                else:
+                    send(command("w"), .35)        # 모퉁이 가운데까지 조금 더 들어간 뒤 회전
+                    turn(act)
+                ignore_until = time.time() + 1.2
+                continue
+            if lane.off:
+                say("코스 밖 (검은 판이 안 보임) → 멈춤")
+                snap("off")
+                break
+            if err is None:
+                lost += .05
+                send(command(" "))
+                if lost > 2.0:
+                    say("선을 2초 넘게 못 찾음 → 멈춤")
+                    snap("lost")
+                    break
+                continue
+            lost = 0.0
+            send(steer_cmd(GAIN * err))
+        else:
+            say("시간 제한 → 멈춤")
+    finally:
+        send(command(" "), .3)
+        uno.close()
+        log.close()
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2:
+        sys.exit(__doc__)
+    main(sys.argv[1], *(sys.argv[2:3] or ["COM9"]), *(map(float, sys.argv[3:4])))
