@@ -185,6 +185,18 @@ def fit(X, Y, Wt, E):
     return w, b, mu, sd, scores[lam]
 
 
+def fit_mixed(X, Y, Wt, E, cap=800):
+    """교사 주행 + DAgger 주행 함께 학습. 뇌가 멈춰 같은 자리 표본이 수천 개 쌓인 주행이 학습을 휩쓸지 않게
+    DAgger 주행은 한 번당 표본 cap 개 몫으로 가중치를 줄이고, 검증(뒤 20%)은 교사 주행으로 함."""
+    teacher = np.isin(E, [s for s, _ in EPISODES])
+    Wt = Wt.copy()
+    for e in np.unique(E[~teacher]):
+        m = E == e
+        Wt[m] *= min(1.0, cap / m.sum())
+    o = np.argsort(teacher, kind="stable")                 # DAgger 앞, 교사 뒤
+    return fit(X[o], Y[o], Wt[o], E[o])
+
+
 class BrainDriver:
     """뇌가 운전. 내비게이터(sim.Expert)는 경로 계획·타이머 명령만 주고, 그 행동은 버림."""
 
@@ -296,7 +308,7 @@ if __name__ == "__main__":
             parts = pool.map(dagger, range(d["E"].max() + 1, d["E"].max() + 7))   # 라운드마다 새 seed
         X, Y, Wt, E = (np.concatenate([d[k], *a]) for k, a in zip(("X", "Y", "Wt", "E"), zip(*parts)))
         np.savez("data/drive_data.npz", X=X, Y=Y, Wt=Wt, E=E)
-        w, b, mu, sd, score = fit(X, Y, Wt, E)
+        w, b, mu, sd, score = fit_mixed(X, Y, Wt, E)
         print("검증 R² (속도, 조향, 좌램프, 우램프):", np.round(score, 3).tolist(), flush=True)
         np.savez("readout.npz", w=w, b=b, mu=mu, sd=sd)
     elif "--test" not in sys.argv:
