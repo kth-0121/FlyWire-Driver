@@ -91,7 +91,7 @@ def main(url, port="COM9", limit=120, plan=None):
             send(command(" "), 3.0)
             send(steer_cmd(0, 125), CROSS_GO)
         ignore_until = time.time() + 1.2
-    seen_left, gone, mark = 0.0, 0, time.time()   # mark = 시간으로 정한 동작의 기준 시각                     # 왼쪽 선을 최근에 본 시각, 가까운 띠에서 왼쪽 선이 사라진 프레임 수
+    seen_left, gone, mark, offs = 0.0, 0, time.time(), 0   # mark = 시간으로 정한 동작의 기준 시각                     # 왼쪽 선을 최근에 본 시각, 가까운 띠에서 왼쪽 선이 사라진 프레임 수
     try:
         while time.time() - t0 < limit:
             err, blocked, _, pts = lane(frame["img"])
@@ -149,6 +149,10 @@ def main(url, port="COM9", limit=120, plan=None):
                     send(command("w"), .35)        # 모퉁이 가운데까지 조금 더 들어간 뒤 회전
                     turn(act)
                 ignore_until = time.time() + 1.2
+                continue
+            offs = offs + 1 if lane.off else 0
+            if lane.off and (offs < 4 or time.time() < ignore_until + 1.5):   # 돈 직후엔 카메라가 테두리 밖을 잠깐 볼 수 있음 → 곧게 조금 더 가 보고, 4번 연속일 때만 멈춤
+                send(steer_cmd(0, 115))
                 continue
             if lane.off:
                 say("코스 밖 (검은 판이 안 보임) → 멈춤")
