@@ -70,13 +70,14 @@ class Lane:
         if self.off:
             return None, False, np.zeros_like(board), []
         otsu, _ = cv2.threshold(v[board].reshape(-1, 1), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-        white = (v > np.clip(otsu, 180, 225)) & (s < 60) & board   # 판 위에서 밝고 색이 옅은 것 = 흰 테이프
+        white = ((v > np.clip(otsu, 180, 225)) & board | (v > 212)) & (s < 60)   # 판 위의 밝은 것 + 아주 밝은 것(가까이 굵게 보이는 정지선) = 흰 테이프
+        # ponytail: 바닥 타일(밝기 ~180~200) 과 테이프(~215~235) 를 밝기로 가름 — 조명이 바뀌면 212 를 조정
         white = cv2.morphologyEx(white.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)) > 0   # 판 표면 반짝임 점 제거
         bands = np.array_split(white, 6)                      # 위(먼 곳) → 아래(가까운 곳)
         if self.width is None:
             self.width = [w * .8] * len(bands)
         errs, wts, pts, self.last = [], [], [], []
-        blocked = any(((b_.mean(axis=0) > .12).mean() > .6) for b_ in bands[3:])   # 가까운 띠 중 하나라도 흰 것이 화면 너비 60% 넘게 = 앞에 가로선
+        blocked = any(((b_.mean(axis=0) > .12).mean() > .6) for b_ in bands[4:])   # 가장 가까운 띠 둘 중 하나라도 흰 것이 화면 너비 60% 넘게 = 앞에 가로선
         y0 = 0
         for i, b in enumerate(bands):
             cols = np.flatnonzero(b.mean(axis=0) > .15)
