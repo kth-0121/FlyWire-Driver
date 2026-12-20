@@ -626,10 +626,12 @@ const WIRING = [
   ["배선 ⑧ 방향지시등", "키트", "LED 4개 · 노랑 신호 + 검정 GND", [
     ["Uno D2", "220Ω → 왼쪽 앞·뒤 LED 긴 다리(+)", "노랑 (2개 병렬)"], ["Uno D3", "220Ω → 오른쪽 앞·뒤 LED 긴 다리(+)", "노랑 (2개 병렬)"],
     ["LED 4개 짧은 다리(−)", "Uno GND (디지털 헤더 쪽)", "검정"]]],
-  ["배선 ⑨ Uno ↔ HC-06 블루투스", "새", "4가닥 + 분압 저항 3개 · 노트북과 무선 통신", [
-    ["HC-06 VCC", "Uno 전원 헤더 5V", "빨강 암-암 점퍼"], ["HC-06 GND", "Uno 전원 헤더 GND", "검정 암-암 점퍼"],
-    ["HC-06 TXD (보냄)", "Uno D12 (받음)", "초록 암-수 점퍼, 저항 없음"], ["Uno D11 (보냄, 5V)", "10kΩ ① → HC-06 RXD (받음, 3.3V)", "주황"],
-    ["저항 ① 과 RXD 가 만나는 점", "10kΩ ② → 10kΩ ③ → Uno GND (D13 옆)", "분압: RXD 에 약 3.3V"]]],
+  ["배선 ⑨ Uno ↔ HC-06 블루투스", "새", "미니 빵판: HC-06 + 저항 3개 + 점퍼 5가닥", [
+    ["HC-06 핀 4개", "빵판 a1 · a2 · a3 · a4 (VCC · GND · TXD · RXD, 세워 꽂음)", "기판 글자 순서 확인"],
+    ["저항 ① 10kΩ", "빵판 e4 ↔ e9", "4열 = RXD 열"], ["저항 ② 10kΩ", "빵판 d4 ↔ d10", ""], ["저항 ③ 10kΩ", "빵판 c10 ↔ c15", ""],
+    ["Uno 5V (전원 헤더)", "빵판 c1 (VCC 열)", "빨강 수-수"], ["Uno GND (전원 헤더)", "빵판 c2 (GND 열)", "검정 수-수"],
+    ["Uno D12", "빵판 c3 (TXD 열) — 저항 없음", "초록 수-수"], ["Uno D11", "빵판 c9 (저항 ① 끝)", "주황 수-수"],
+    ["Uno GND (D13 옆)", "빵판 b15 (저항 ③ 끝)", "검정 수-수"]]],
 ];
 function buildWires(mount) {
   // 배선 원칙: 직각으로만 꺾고, 같은 방향 선은 나란히, 부품을 뚫지 않게.
@@ -702,25 +704,36 @@ function buildWires(mount) {
     route(g[7], [[59.27, sy * 58, Z1 + 3.5], [59.27, sy * 64.5, PL], [-38.5, sy * 64.5, PL]], BLK, .55);
     route(g[7], [[-143.73, sy * 58, Z1 + 3.5], [-143.73, sy * 64.5, PL], [-38.5, sy * 64.5, PL], [-38.5, sy * 64.5, zb], [gn.x, sy * 64.5, zb], [gn.x, gn.y, zb], plug(7, gn)], BLK, .55);
   }
-  // ⑨ HC-06 블루투스: 윗판 왼쪽 위 (Uno 디지털 헤더 옆) 에 양면테이프, 핀 4개는 Uno 쪽. 분압 저항 3개는 그 사이 윗판 위
-  { const k = WIRING.findIndex(w => w[0].startsWith("배선 ⑨")), w9 = g[k], hg = grp(car), PT = Z2 + 3, top = PT + 1 + 1.6, RZ = PT + 1.4;
-    box(hg, 37, 16, 1.6, M("hc06pcb", 0x1d4fa8, { roughness: .5 }), -119.5, 40, PT + 1 + .8);                 // 바탕 기판 (양면테이프 1mm 위)
-    box(hg, 27, 13, 2.2, M("hc06mod", 0x2f7fe0, { roughness: .45 }), -123, 40, top + 1.1);                    // 블루투스 칩 기판
-    box(hg, 2, 1.2, .6, M("hc06led", 0xff3b30, { emissive: 0xff1010, emissiveIntensity: 1 }), -106.5, 34, top + .3);
-    const hh = grp(hg, -103, 36.2, top); hh.rotation.z = PI / 2; maleHeader(hh, 4, 0, 0, 0);                  // VCC GND TXD RXD (y 36.2 → 43.8)
-    const k10 = ["#6b3a1f", "#111", "#e07a10", "#c9a33a"];
-    resistor(hg, -80, 46, RZ, 0, k10); resistor(hg, -80, 36, RZ, 0, k10); resistor(hg, -62, 36, RZ, 0, k10);   // ① ② ③
-    part({ no: "새", name: "HC-06 블루투스 + 분압 저항", spec: "블루투스 2.0 시리얼 · 9600 · 비밀번호 1234 · 10kΩ 3개 (Uno 5V → HC-06 3.3V)" }, [[hg, V3(0, 0, 60)]]);
-    const pinTop = y => { dupont(w9, -103, y, top); return [-103, y, top + 12]; };
+  // ⑨ HC-06 블루투스 + 분압 저항: 윗판 오른쪽 앞 (Uno 옆) 미니 빵판. 열 1~17 은 y 방향, 행 a~e (Uno 쪽) / f~j. 같은 열 a~e 는 서로 이어짐
+  { const k = WIRING.findIndex(w => w[0].startsWith("배선 ⑨")), w9 = g[k], hg = grp(car), PT = Z2 + 3, BH = 8.5, top = PT + BH;
+    const bx = -22.5, by = -24.5, ROW = { a: -14, b: -11.46, c: -8.92, d: -6.38, e: -3.84, f: 3.84, g: 6.38, h: 8.92, i: 11.46, j: 14 };
+    const X = r => bx + ROW[r], Y = c => by - 20.32 + (c - 1) * 2.54;
+    box(hg, 35, 47, BH, M("bboard", 0xf3f2ec, { roughness: .7 }), bx, by, PT + BH / 2);
+    const bt = pcbTex(35, 47, "#f3f2ec", t => { t.translate(17.5, 23.5);
+      Object.entries(ROW).forEach(([r, x]) => { for (let c = 1; c <= 17; c++) { t.fillStyle = "#3a3a3a"; t.fillRect(x - .5, -20.32 + (c - 1) * 2.54 - .5, 1, 1); }
+        T(t, r, x, 22.3, 1.4, { c: "#666" }); });
+      for (let c = 1; c <= 17; c += (c < 5 ? 1 : 4)) T(t, String(c), -16.4, -20.32 + (c - 1) * 2.54, 1.2, { c: "#666" });
+      t.fillStyle = "#d9d8d0"; t.fillRect(-1.6, -23, 3.2, 46); }, 24);
+    const bp = add(hg, new THREE.PlaneGeometry(35, 47), new THREE.MeshStandardMaterial({ map: bt, roughness: .7 }), bx, by, top + .02);
+    // HC-06: 핀 4개를 a1~a4 에 세워 꽂음 (VCC·GND·TXD·RXD)
+    const hy = Y(2.5), hz = top + 3 + 18.5;
+    box(hg, 1.6, 16, 37, M("hc06pcb", 0x1d4fa8, { roughness: .5 }), X("a") - 1.6, hy, hz);
+    box(hg, 2.2, 13, 27, M("hc06mod", 0x2f7fe0, { roughness: .45 }), X("a") - 3.5, hy, hz + 3);
+    box(hg, .6, 1.2, 2, M("hc06led", 0xff3b30, { emissive: 0xff1010, emissiveIntensity: 1 }), X("a") - .5, hy + 5, hz - 15);
+    const hh = grp(hg, X("a"), Y(1), top); hh.rotation.z = PI / 2; maleHeader(hh, 4, 0, 0, 0, 2.54, 3, 1);
+    // 저항: ① e4–e9 · ② d4–d10 · ③ c10–c15  (10kΩ 갈·검·주·금)
+    const k10 = ["#6b3a1f", "#111", "#e07a10", "#c9a33a"], res = (r, c0, c1) => resistor(hg, X(r), (Y(c0) + Y(c1)) / 2, top + 1.6, PI / 2, k10);
+    res("e", 4, 9); res("d", 4, 10); res("c", 10, 15);
+    part({ no: "새", name: "HC-06 블루투스 + 분압 저항", spec: "미니 빵판 170홀 · HC-06 a1~a4 · 10kΩ 3개 (Uno 5V → HC-06 3.3V) · 9600 · 비밀번호 1234" }, [[hg, V3(0, 0, 60)]]);
+    // 점퍼선: 빵판 구멍 → Uno
+    const hole = (r, c) => { dupont(w9, X(r), Y(c), top); return [X(r), Y(c), top + 12]; };
     const v5 = unoPin(PPIN["5V"], false), gP = unoPin(PPIN.GND, false), d12 = unoPin(DPIN[12], true), d11 = unoPin(DPIN[11], true), gD = unoPin(DPIN.GND, true);
-    route(w9, [pinTop(36.2), [-103, 36.2, 108], [-103, 30, 108], [v5.x, 30, 108], [v5.x, v5.y, 108], plug(k, v5)], RED, .6);
-    route(w9, [pinTop(38.7), [-103, 38.7, 110], [-104.5, 38.7, 110], [-104.5, 31.3, 110], [gP.x, 31.3, 110], [gP.x, gP.y, 110], plug(k, gP)], BLK, .6);
-    route(w9, [pinTop(41.3), [-103, 41.3, 100], [-103, 28.5, 100], [d12.x, 28.5, 100], [d12.x, d12.y, 100], plug(k, d12)], 0x27ae60, .6);   // TXD → D12 바로: 저항 줄(y 36~46) 을 피해 Uno 쪽으로 먼저 내려감
-    route(w9, [plug(k, d11), [d11.x, d11.y, 103], [d11.x, 49, 103], [-73.5, 49, 103], [-73.5, 46, RZ + 3], [-73.5, 46, RZ]], ORG, .6);      // D11 → 저항 ① 오른쪽
-    route(w9, [[-86.5, 46, RZ], [-86.5, 46, 97], [-100, 46, 97], [-100, 43.8, 97], [-103, 43.8, 97], pinTop(43.8)], ORG, .6);             // 저항 ① 왼쪽 → RXD
-    route(w9, [[-86.5, 46, RZ], [-88, 46, RZ + 2], [-88, 36, RZ + 2], [-86.5, 36, RZ]], GRY, .45, 1);                                  // 만나는 점 → 저항 ②
-    route(w9, [[-73.5, 36, RZ], [-71, 36, RZ + 2], [-68.5, 36, RZ]], GRY, .45, 1);                                                   // ② → ③
-    route(w9, [[-55.5, 36, RZ], [-55.5, 36, 101], [gD.x, 36, 101], [gD.x, gD.y, 101], plug(k, gD)], BLK, .6); }                      // ③ → D13 옆 GND
+    const go = (from, z, pin, col) => route(w9, [from, [from[0], from[1], z], [pin.x + 8, from[1], z], [pin.x + 8, pin.y, z], [pin.x, pin.y, z], plug(k, pin)], col, .6);
+    go(hole("c", 1), 100, v5, RED);                 // c1 = VCC 열 → 5V
+    go(hole("c", 2), 102, gP, BLK);                 // c2 = GND 열 → GND
+    go(hole("c", 3), 106, d12, 0x27ae60);           // c3 = TXD 열 → D12 (저항 없음)
+    go(hole("c", 9), 108, d11, ORG);                // c9 = 저항 ① 끝 ← D11
+    go(hole("b", 15), 110, gD, BLK); }              // b15 = 저항 ③ 끝 → GND (D13 옆)
 
 }
 
@@ -1335,10 +1348,10 @@ if (NO_CAM) {
   fix("Uno + 분압", { t: "Uno 달기", tools: "드라이버", solder: undefined,
     d: "① Uno 를 윗판 구멍 4개에 맞춰 얹고 M3 나사·너트로 고정 (구멍이 안 맞으면 대각선 2개만). USB 단자가 뒤쪽을 보게. ② 전선은 다음 단계부터 꽂음." });
   const at = t => STEPS.findIndex(st => st.t.startsWith(t));
-  STEPS.splice(at("Uno 달기") + 1, 0, { t: "HC-06 블루투스 + 분압 저항", p: ["HC-06"], tools: "양면테이프 · 10kΩ 저항 3개 · 인두기(권장, 없으면 꼬아서 절연테이프)", dir: [.5, 1.3, .4],
-    d: "① HC-06 을 윗판 왼쪽 위 (Uno 디지털 핀 줄 옆) 에 양면테이프로 붙임. 핀 4개 (VCC · GND · TXD · RXD, 기판 글자 확인) 가 Uno 쪽을 보게. ② 10kΩ 3개를 그림처럼 윗판 위에 놓음: 저항 ① 의 한쪽 = 만나는 점, 그 점에서 저항 ② → ③ 을 이어 붙임 (② 와 ③ 끝끼리 꼬아 납땜 또는 절연테이프). ③ 만나는 점에는 선이 3가닥 모임: 저항 ①, 저항 ②, HC-06 RXD 로 가는 선. ※ 10kΩ 대신 220Ω 3개도 됨 — 세 개가 같은 값이기만 하면 RXD 에 약 3.3V." });
-  STEPS.splice(at("시험"), 0, { t: "배선 ⑨ Uno ↔ HC-06 블루투스", p: ["배선 ⑨"], tools: "점퍼선 (암-암 2, 암-수 3)", dir: [.4, 1.3, .6],
-    d: "① VCC → Uno 5V, GND → Uno GND (둘 다 전원 헤더). ② TXD → Uno D12 (바로). ③ Uno D11 → 저항 ① → 만나는 점 → HC-06 RXD (D11 을 RXD 에 바로 꽂으면 안 됨 — 5V 라 모듈이 상함). ④ 만나는 점 → 저항 ② → 저항 ③ → Uno GND (D13 옆). ⑤ 전원을 넣으면 HC-06 빨간 LED 가 빠르게 깜빡임 = 연결 기다리는 중." });
+  STEPS.splice(at("Uno 달기") + 1, 0, { t: "미니 빵판에 HC-06 + 분압 저항", p: ["HC-06"], tools: "미니 빵판 (170홀) · 양면테이프 · 10kΩ 저항 3개", dir: [.6, 1.2, -.5],
+    d: "빵판 규칙: 같은 열(숫자)의 a~e 다섯 구멍은 안에서 서로 이어져 있음 (f~j 는 따로). ① 빵판을 윗판 오른쪽 앞 (Uno 옆) 에 양면테이프로 붙임. ② HC-06 핀 4개를 a1 · a2 · a3 · a4 에 세워 꽂음 → 1열 = VCC, 2열 = GND, 3열 = TXD, 4열 = RXD. ③ 저항 ① 을 e4 ↔ e9, 저항 ② 를 d4 ↔ d10, 저항 ③ 을 c10 ↔ c15 에 꽂음. 이렇게 하면 4열(RXD) 에서 저항 ① 과 ② 가 만나고, 10열에서 ② 와 ③ 이 이어짐. 납땜 필요 없음." });
+  STEPS.splice(at("시험"), 0, { t: "배선 ⑨ Uno ↔ HC-06 블루투스", p: ["배선 ⑨"], tools: "수-수 점퍼선 5", dir: [.4, 1.3, .6],
+    d: "점퍼선 5가닥 (빵판 → Uno): ① c1 → 5V, ② c2 → GND (둘 다 전원 헤더). ③ c3 → D12 (TXD 열, 저항 없음). ④ c9 → D11 (저항 ① 끝 — D11 이 저항을 거쳐 RXD 로 감). ⑤ b15 → GND (D13 옆, 저항 ③ 끝). 전원을 넣으면 HC-06 빨간 LED 가 빠르게 깜빡임 = 연결 기다리는 중." });
   fix("시험", { tools: "테스터 · 노트북 · USB 케이블",
     d: "① 배터리 넣기 전 테스터 통전 모드로 L298N VCC 칸 ↔ GND 칸이 붙어 있지 않은지(합선) 확인. ② 18650 2개를 +/− 방향 맞게 넣고 홀더 스위치 ON, L298N 의 S1 누름 → L298N·Uno 불 켜짐. ③ 차를 상자에 올려 바퀴를 띄우고 Uno 를 USB 로 노트북에 연결 (arduino/car/car.ino 올린 상태). 시리얼 모니터 9600 · '새 줄' 에서 t 입력 → 왼쪽 바퀴 앞으로 → 오른쪽 바퀴 앞으로 → 둘 다 뒤로. ④ 거꾸로 도는 바퀴는 car.ino 의 DIR_L · DIR_R 을 -1 로 바꿔 다시 올림. 안 돌면: 배터리 전압(VCC–GND 7~8.4V) · ENA/ENB 선 · Uno GND ↔ L298N GND 확인. ⑤ '150 150 0' 직진, '0 0 0' 정지. 끝나면 스위치 OFF." });
 }
