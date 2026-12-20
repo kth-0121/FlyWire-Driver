@@ -66,7 +66,7 @@ class Lane:
         dark = (v < 150).astype(np.uint8)
         board = cv2.dilate(cv2.morphologyEx(dark, cv2.MORPH_CLOSE, np.ones((31, 31), np.uint8)), np.ones((9, 9), np.uint8)) > 0
         near = slice(int(board.shape[0] * .6), None)
-        self.off = board[near].mean() < .3 and (v[near] > 205).mean() < .3   # 가까운 쪽이 검은 판도 흰 테이프도 아니면(= 바닥) 코스 밖
+        self.off = ((v[near] >= 150) & (v[near] <= 203)).mean() > .6   # 가까운 쪽 60% 넘게가 바닥 밝기(검은 판·흰 테이프 사이) = 코스 밖
         if self.off:
             return None, False, np.zeros_like(board), []
         otsu, _ = cv2.threshold(v[board].reshape(-1, 1), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
