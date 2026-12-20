@@ -18,7 +18,7 @@ from phone_drive import Lane, command, steer_cmd, GAIN
 # 출발선에서 코스 순서대로 만나는 가로선: ① 경사로 정지선 (3초 서고 지나감) ② 오른쪽 아래 모퉁이 좌회전
 # ③ 오른쪽 가운데 삼거리 좌회전 ④ 교차로 정지선 (지나감) — 여기까지 해 보고 멈춤
 PLAN = ["stop3", "left", "left", "straight"]
-TURN_POWER, TURN_90 = 170, {"right": 0.59, "left": 0.59}   # 제자리 회전 세기, 90° 시간 [초] — 실물: 170 으로 0.6초 = 92°
+TURN_POWER, TURN_90 = 170, {"right": 0.59, "left": 0.55}   # 제자리 회전 세기, 90° 시간 [초] — 실물: 오른쪽 0.6초 = 92°, 왼쪽 0.59초 = 97°
 CROSS_GO = 1.8          # 교차로: 정지선에서 건너편 차로까지 곧게 갈 시간 [초] (실물 보고 조정)
 JUNCTION_GO = 0.9        # 삼거리: 왼쪽 선이 사라진 걸 본 뒤 더 들어갈 시간 [초] (실물 보고 조정)
 LOG = Path(__file__).parent / "auto_run"
