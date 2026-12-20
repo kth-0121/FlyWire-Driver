@@ -81,6 +81,8 @@ class Lane:
         for i, b in enumerate(bands):
             cols = np.flatnonzero(b.mean(axis=0) > .15)
             mid = w / 2
+            if len(cols) > w * .5:                            # 이 띠는 가로선(정지선·모퉁이)이 가로지름 → 선 위치로 안 씀
+                cols = cols[:0]
             left = cols[cols < mid - w * .25]                 # 가운데 50% 는 무시 (직진 화살표 같은 노면 표시)
             right = cols[cols > mid + w * .25]
             lx = left.max() if len(left) else None

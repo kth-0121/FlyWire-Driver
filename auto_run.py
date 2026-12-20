@@ -21,7 +21,10 @@ PLAN = ["stop3", "left", "left", "straight"]
 LOG = Path(__file__).parent / "auto_run"
 
 
-def main(url, port="COM9", limit=120):
+def main(url, port="COM9", limit=120, plan=None):
+    global PLAN
+    if plan is not None:
+        PLAN = [x for x in plan.split(",") if x and x != "none"]
     LOG.mkdir(exist_ok=True)
     cap = cv2.VideoCapture(url.rstrip("/") + "/video")
     assert cap.isOpened(), "카메라 영상을 못 엶"
@@ -123,4 +126,4 @@ def main(url, port="COM9", limit=120):
 if __name__ == "__main__":
     if len(sys.argv) < 2:
         sys.exit(__doc__)
-    main(sys.argv[1], *(sys.argv[2:3] or ["COM9"]), *(map(float, sys.argv[3:4])))
+    main(sys.argv[1], (sys.argv[2:3] or ["COM9"])[0], float((sys.argv[3:4] or [120])[0]), sys.argv[4] if len(sys.argv) > 4 else None)   # 4번째: 계획 (예: stop3,left 또는 none)
