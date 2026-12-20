@@ -131,6 +131,9 @@ def main(url, port="COM9", limit=120, plan=None):
                 say("코스 밖 (검은 판이 안 보임) → 멈춤")
                 snap("off")
                 break
+            if err is None and time.time() < ignore_until + 1.0:   # 돈 직후·출발 직후엔 선이 카메라 옆이라 안 보일 수 있음 → 곧게 조금 나감
+                send(steer_cmd(0, 115))
+                continue
             if err is None:
                 lost += .05
                 send(command(" "))
