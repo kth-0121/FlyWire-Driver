@@ -214,7 +214,7 @@ def main(url, port="COM5"):
 
 if __name__ == "__main__":
     assert command("w") == b"150 150 0\n" and command("a") == b"-110 110 0\n" and command(" ") == command("x") == b"0 0 0\n"
-    assert steer_cmd(0) == b"95 95 0\n" and steer_cmd(1) == steer_cmd(.55)
+    assert steer_cmd(0) == b"125 125 0\n" and steer_cmd(1) == steer_cmd(.55)
     test = np.full((640, 480, 3), 60, np.uint8)       # 검은 판 (밝기 60)
     test[400:, 40:60] = 255
     test[400:, 420:440] = 255                     # 왼쪽·오른쪽 선이 가운데에 대칭 → 오차 ≈ 0
