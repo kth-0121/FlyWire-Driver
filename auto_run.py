@@ -21,6 +21,7 @@ PLAN = ["stop3", "left", "left", "straight"]
 # 왼쪽 위 모퉁이(북쪽 보고, 앞머리가 테두리 선 10cm 앞)에서 직각주차 후 세로길 북쪽 정지선까지 — 실물에서 맞춘 값
 PARK = "!right0,@2.7:right,fwd2.7,@0:right,rev1.5,wait2,fwd1.5,@0:right,fwd2.3,@0:right,@3.5:right"
 TURN_POWER, TURN_90 = 170, {"right": 0.59, "left": 0.55}   # 제자리 회전 세기, 90° 시간 [초] — 실물: 오른쪽 0.6초 = 92°, 왼쪽 0.59초 = 97°
+YAW_OK, YAW_PULSE = .06, .07     # 회전 뒤 방향 맞춤: 이만큼 안이면 됨, 한 번에 조금 돌리는 시간 [초] (≈10°)
 CROSS_GO = 1.8          # 교차로: 정지선에서 건너편 차로까지 곧게 갈 시간 [초] (실물 보고 조정)
 JUNCTION_GO = 0.9        # 삼거리: 왼쪽 선이 사라진 걸 본 뒤 더 들어갈 시간 [초] (실물 보고 조정)
 LOG = Path(__file__).parent / "auto_run"
@@ -64,13 +65,32 @@ def main(url, port="COM9", limit=120, plan=None):
             uno.write(cmd)
             time.sleep(.05)
 
+    def yaw():
+        """차가 길 방향에서 틀어진 정도: 왼쪽 선의 먼 띠 어긋남 − 가까운 띠 어긋남 (보정 사진 기준, 화면 반폭 단위).
+        + = 차가 왼쪽으로 틀어짐 (선의 먼 쪽이 오른쪽으로 밀려 보임) → 오른쪽으로 더 돌아야 함. 선이 모자라면 None."""
+        if lane.ref is None or frame["img"] is None:
+            return None
+        lane(frame["img"])
+        mid = frame["img"].shape[1] / 2
+        d = [(i, (lx - lane.ref[i][0]) / mid) for i, (lx, _) in enumerate(lane.last) if lx is not None and lane.ref[i][0] is not None]
+        far, near = [v for i, v in d if i <= 1], [v for i, v in d if i >= 3]
+        return float(np.mean(far) - np.mean(near)) if far and near else None
+
     def turn(side):
-        """제자리 90° 회전: 실물에서 잰 시간만큼 (선 보고 멈추는 방식은 모퉁이마다 들쭉날쭉해서 바꿈)."""
+        """제자리 90° 회전: 잰 시간만큼 돈 뒤, 화면에 선이 보이면 방향을 보고 조금씩 더/덜 돌려 맞춤 (최대 4번)."""
         start = time.time()
         p = TURN_POWER
         cmd = f"{-p} {p} 0\n" if side == "left" else f"{p} {-p} 0\n"
         send(cmd.encode(), TURN_90[side])
-        send(command(" "), .2)
+        send(command(" "), .25)
+        for k in range(4):
+            y = yaw()
+            if y is None or abs(y) < YAW_OK:
+                break
+            fix = "right" if y > 0 else "left"            # 왼쪽으로 틀어졌으면 오른쪽으로
+            say(f"방향 맞춤 {k + 1}: 틀어짐 {y:+.2f} → {'오른쪽' if fix == 'right' else '왼쪽'}으로 조금")
+            send((f"{p} {-p} 0\n" if fix == "right" else f"{-p} {p} 0\n").encode(), YAW_PULSE)
+            send(command(" "), .25)
         say(f"{'왼쪽' if side == 'left' else '오른쪽'} 회전 끝 ({time.time() - start:.1f}s)")
 
     while frame["img"] is None and time.time() - t0 < 10:
