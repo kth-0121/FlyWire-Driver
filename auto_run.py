@@ -93,6 +93,16 @@ def main(url, port="COM9", limit=120, plan=None):
             err, blocked, _, pts = lane(frame["img"])
             if time.time() < ignore_until:
                 blocked = False
+            if step < len(PLAN) and PLAN[step][:3] in ("fwd", "rev", "wai"):   # 선 없이 시간으로 움직이기 (주차장 안): fwd2.7 · rev1.5 · wait2
+                tok = PLAN[step]
+                step += 1
+                sec = float(tok.lstrip("fwdrevait"))
+                say(f"{tok}: {'앞으로' if tok.startswith('fwd') else '뒤로' if tok.startswith('rev') else '정지'} {sec:g}초")
+                snap(f"move{step}_{tok}")
+                send(steer_cmd(0, 125) if tok.startswith("fwd") else steer_cmd(0, -125) if tok.startswith("rev") else command(" "), sec)
+                send(command(" "), .2)
+                ignore_until, mark = time.time() + 1.2, time.time()
+                continue
             if step < len(PLAN) and PLAN[step].startswith("@"):            # "@2.8:right" = 출발(또는 앞 동작) 뒤 2.8초 달린 자리에서 회전 (옆으로 열린 길을 카메라가 못 볼 때)
                 when, act = PLAN[step][1:].split(":")
                 if time.time() - mark >= float(when):
