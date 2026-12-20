@@ -32,6 +32,7 @@ STEPS_PER_CTRL = round(sim.DT * 1000 / BRAIN_DT)   # 제어 1회(50ms)당 뇌 �
 CMDS = ("nav_left", "nav_right", "blink_left", "blink_right", "reverse", "rotate_left", "rotate_right", "hold", "accel")
 OUTS = ("speed", "turn", "lamp_left", "lamp_right")
 EPISODES = ((0, 0.0), (1, 0.12), (2, 0.0), (3, 0.12), (4, 0.06), (5, 0.06))   # 수집 (seed, 조향 잡음)
+MORE = ((20, 0.2), (21, 0.2), (22, 0.25), (23, 0.25), (24, 0.3), (25, 0.3))      # --more: 더 크게 흔들며 교사 주행 (선 근처에서 되돌아오는 장면)
 TEST_SEED = 100
 RUN = "data/brain_run.npz"
 
@@ -188,7 +189,7 @@ def fit(X, Y, Wt, E):
 def fit_mixed(X, Y, Wt, E, cap=800):
     """교사 주행 + DAgger 주행 함께 학습. 뇌가 멈춰 같은 자리 표본이 수천 개 쌓인 주행이 학습을 휩쓸지 않게
     DAgger 주행은 한 번당 표본 cap 개 몫으로 가중치를 줄이고, 검증(뒤 20%)은 교사 주행으로 함."""
-    teacher = np.isin(E, [s for s, _ in EPISODES])
+    teacher = np.isin(E, [s for s, _ in EPISODES + MORE])
     Wt = Wt.copy()
     for e in np.unique(E[~teacher]):
         m = E == e
@@ -301,11 +302,21 @@ if __name__ == "__main__":
         for r in res:
             print("  ", r, flush=True)
         sys.exit()
-    if "--dagger" in sys.argv:
+    if "--more" in sys.argv:
+        d = np.load("data/drive_data.npz")
+        print(f"추가 수집: 교사가 더 흔들며 {len(MORE)}회 병렬", flush=True)
+        with Pool(len(MORE)) as pool:
+            parts = pool.map(collect, MORE)
+        X, Y, Wt, E = (np.concatenate([d[k], *a]) for k, a in zip(("X", "Y", "Wt", "E"), zip(*parts)))
+        np.savez("data/drive_data.npz", X=X, Y=Y, Wt=Wt, E=E)
+        w, b, mu, sd, score = fit_mixed(X, Y, Wt, E)
+        print("검증 R² (속도, 조향, 좌램프, 우램프):", np.round(score, 3).tolist(), flush=True)
+        np.savez("readout.npz", w=w, b=b, mu=mu, sd=sd)
+    elif "--dagger" in sys.argv:
         d = np.load("data/drive_data.npz")
         print("DAgger: 뇌가 6회 병렬 주행, 교사가 정답 표시", flush=True)
         with Pool(6) as pool:
-            parts = pool.map(dagger, range(d["E"].max() + 1, d["E"].max() + 7))   # 라운드마다 새 seed
+            parts = pool.map(dagger, range(max(d["E"].max(), 25) + 1, max(d["E"].max(), 25) + 7))   # 라운드마다 새 seed (교사 seed 와 안 겹치게)
         X, Y, Wt, E = (np.concatenate([d[k], *a]) for k, a in zip(("X", "Y", "Wt", "E"), zip(*parts)))
         np.savez("data/drive_data.npz", X=X, Y=Y, Wt=Wt, E=E)
         w, b, mu, sd, score = fit_mixed(X, Y, Wt, E)
