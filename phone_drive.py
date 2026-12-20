@@ -65,7 +65,8 @@ class Lane:
         # 바닥(밝은 회색 타일)도 꽤 밝아서 밝기만으로는 테이프와 헷갈림 → 검은 판 위·가장자리의 밝은 것만 테이프로 봄
         dark = (v < 150).astype(np.uint8)
         board = cv2.dilate(cv2.morphologyEx(dark, cv2.MORPH_CLOSE, np.ones((31, 31), np.uint8)), np.ones((9, 9), np.uint8)) > 0
-        self.off = board[int(board.shape[0] * .6):].mean() < .3   # 가까운 쪽에 검은 판이 30% 도 안 보이면 코스 밖
+        near = slice(int(board.shape[0] * .6), None)
+        self.off = board[near].mean() < .3 and (v[near] > 205).mean() < .3   # 가까운 쪽이 검은 판도 흰 테이프도 아니면(= 바닥) 코스 밖
         if self.off:
             return None, False, np.zeros_like(board), []
         otsu, _ = cv2.threshold(v[board].reshape(-1, 1), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
@@ -75,8 +76,7 @@ class Lane:
         if self.width is None:
             self.width = [w * .8] * len(bands)
         errs, wts, pts, self.last = [], [], [], []
-        blocked = bands[4].mean(axis=0) > .12                 # 가까운 띠에서 가로로 흰 것이 화면 너비 60% 넘게 = 앞에 가로선
-        blocked = blocked.mean() > .6
+        blocked = any(((b_.mean(axis=0) > .12).mean() > .6) for b_ in bands[3:])   # 가까운 띠 중 하나라도 흰 것이 화면 너비 60% 넘게 = 앞에 가로선
         y0 = 0
         for i, b in enumerate(bands):
             cols = np.flatnonzero(b.mean(axis=0) > .15)
