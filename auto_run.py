@@ -75,6 +75,15 @@ def main(url, port="COM9", limit=120, plan=None):
     say("출발")
     snap("start")
     ignore_until = time.time() + 1.5           # 출발선 위에서 시작하므로 처음 1.5초는 가로선 무시
+    if PLAN and PLAN[0].startswith("!"):        # "!left" = 지금 이미 가로선(모퉁이) 앞이니 출발하자마자 그 동작부터
+        act = PLAN.pop(0)[1:]
+        say(f"지금 자리에서: {act}")
+        if act in ("left", "right"):
+            send(command("w"), .35)
+            turn(act)
+        elif act == "straight":
+            send(steer_cmd(0, 125), .9)
+        ignore_until = time.time() + 1.2
     try:
         while time.time() - t0 < limit:
             err, blocked, _, pts = lane(frame["img"])
