@@ -1,19 +1,23 @@
-"""휴대폰 카메라 → 노트북 → Uno 연결 시험: 영상을 보면서 키보드로 차를 몰아 봄 (뇌 없음).
+"""키보드로 차를 몰며 휴대폰 카메라 화면을 봄 (뇌 없음). 연결 시험·코스 시험용.
 
 휴대폰(안드로이드): 'IP Webcam' 앱 → 맨 아래 '서버 시작' → 화면에 뜨는 주소 (예: http://192.168.0.23:8080)
-노트북: 휴대폰과 같은 와이파이, Uno 는 USB (arduino/car/car.ino 올린 상태)
+차: arduino/car/car.ino 올린 Uno. USB(COM5) 또는 블루투스 HC-06(COM9)
 
-python phone_drive.py http://192.168.0.23:8080          (Uno 포트가 COM5 가 아니면 뒤에 COM7 처럼 붙임 · 블루투스 HC-06 = COM9)
-python phone_drive.py none COM9                          (카메라 없이 키보드로만)
-키: w 앞 · s 뒤 · a 왼쪽 · d 오른쪽 · 스페이스 정지 · q 끝.  키를 떼면 0.3초 뒤 멈춤.
-왼쪽 창 = 뇌에 들어가는 크기(320×240)로 줄인 영상, 오른쪽 창 = 뇌가 차선으로 보는 칸 (흰·노랑 비율).
+python phone_drive.py http://192.168.0.23:8080 COM9     카메라 화면 + 블루투스
+python phone_drive.py none COM9                          카메라 없이 키보드로만
+키 (창을 한 번 클릭한 뒤): w 앞 · s 뒤 · a 왼쪽 · d 오른쪽 · 스페이스 정지 · q 끝.  키를 떼면 멈춤.
+화면 왼쪽 = 뇌에 들어가는 크기(320×240)로 줄인 영상, 오른쪽 = 뇌가 차선으로 보는 칸 (흰·노랑 비율).
+창은 tkinter (설치된 OpenCV 가 창 없는 headless 판이라 cv2.imshow 를 못 씀).
 """
 import sys
+import threading
 import time
+import tkinter as tk
 
 import cv2
 import numpy as np
 import serial
+from PIL import Image, ImageTk
 
 import sim
 import train
@@ -30,28 +34,66 @@ def command(key):
 
 
 def main(url, port="COM5"):
-    cam = url != "none"                    # "none" = 카메라 없이 키보드로만 (빈 창에 키 입력)
+    cam = url != "none"
     cap = cv2.VideoCapture(url.rstrip("/") + "/video") if cam else None
     assert not cam or cap.isOpened(), f"영상을 못 엶: {url} — 휴대폰 앱에서 '서버 시작' 을 눌렀는지, 같은 와이파이인지 확인"
-    uno = serial.Serial(port, 9600, timeout=0)
-    time.sleep(2.5)                        # 포트를 열면 Uno 가 다시 시작함
-    key, t_key = " ", 0.0
-    while True:
-        ok, bgr = cap.read() if cam else (True, np.full((480, 640, 3), 40, np.uint8))
-        if not ok:
-            print("영상 끊김")
-            break
-        if not cam:
-            cv2.putText(bgr, "no camera - w a s d / space / q", (20, 240), cv2.FONT_HERSHEY_SIMPLEX, .8, (255, 255, 255), 2)
+    uno = serial.Serial(port, 9600, timeout=0, write_timeout=1)
+    time.sleep(2.5 if port != "COM9" else .5)     # USB 는 포트를 열면 Uno 가 다시 시작함
+    held = {}                                     # 눌린 키 → 마지막으로 눌림이 들어온 시각
+    frame = {"img": None}
+
+    def grab():                                   # 카메라는 따로 읽음 (창이 멈추지 않게)
+        while cam:
+            ok, bgr = cap.read()
+            if ok:
+                frame["img"] = bgr
+
+    if cam:
+        threading.Thread(target=grab, daemon=True).start()
+    root = tk.Tk()
+    root.title(f"FlyDrive 키보드 주행 — {port}  (w a s d · 스페이스 정지 · q 끝)")
+    view = tk.Label(root, bg="#222")
+    view.pack()
+    status = tk.Label(root, text="창을 클릭한 뒤 w a s d 를 누르고 있으면 움직임", font=("Malgun Gothic", 12))
+    status.pack(fill="x")
+
+    def down(e):
+        k = e.keysym.lower()
+        if k == "q":
+            root.destroy()
+            return
+        held[k] = time.time()
+
+    def up(e):
+        held.pop(e.keysym.lower(), None)
+
+    root.bind("<KeyPress>", down)
+    root.bind("<KeyRelease>", up)
+
+    def tick():                                   # 초당 20번: 명령 보내기 + 화면 갱신
+        now = time.time()
+        keys = [k for k, t in held.items() if now - t < 0.6 and k in KEYS]
+        key = keys[-1] if keys else " "
+        try:
+            uno.write(command(key))
+        except serial.SerialTimeoutException:
+            pass
+        status.config(text=f"보내는 명령: {command(key).decode().strip()}   ({'앞' if key == 'w' else '뒤' if key == 's' else '왼쪽' if key == 'a' else '오른쪽' if key == 'd' else '정지'})")
+        bgr = frame["img"] if cam else None
+        if bgr is None:
+            bgr = np.full((240, 320, 3), 40, np.uint8)
+            cv2.putText(bgr, "no camera" if not cam else "waiting...", (90, 125), cv2.FONT_HERSHEY_SIMPLEX, .8, (230, 230, 230), 2)
         rgb = cv2.cvtColor(cv2.resize(bgr, (sim.CAM_W, sim.CAM_H)), cv2.COLOR_BGR2RGB)
         grid = cv2.resize((train.lane_marks(rgb) * 255).astype(np.uint8), (sim.CAM_W, sim.CAM_H), interpolation=cv2.INTER_NEAREST)
-        cv2.imshow("phone 320x240 | lane grid", np.hstack([cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), cv2.cvtColor(grid, cv2.COLOR_GRAY2BGR)]))
-        k = cv2.waitKey(1 if cam else 50) & 0xFF          # 카메라 없으면 초당 20번만 명령 (블루투스 9600 이 넘치지 않게)
-        if k == ord("q"):
-            break
-        if k != 255:
-            key, t_key = chr(k), time.time()
-        uno.write(command(key if time.time() - t_key < 0.3 else " "))
+        both = np.hstack([rgb, np.repeat(grid[..., None], 3, axis=2)])
+        img = ImageTk.PhotoImage(Image.fromarray(both).resize((both.shape[1] * 2, both.shape[0] * 2)))
+        view.config(image=img)
+        view.image = img
+        root.after(50, tick)
+
+    tick()
+    root.focus_force()
+    root.mainloop()
     uno.write(command(" "))
     uno.close()
 
