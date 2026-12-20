@@ -18,6 +18,7 @@ from phone_drive import Lane, command, steer_cmd, GAIN
 # 출발선에서 코스 순서대로 만나는 가로선: ① 경사로 정지선 (3초 서고 지나감) ② 오른쪽 아래 모퉁이 좌회전
 # ③ 오른쪽 가운데 삼거리 좌회전 ④ 교차로 정지선 (지나감) — 여기까지 해 보고 멈춤
 PLAN = ["stop3", "left", "left", "straight"]
+TURN_POWER, TURN_90 = 170, {"right": 0.59, "left": 0.59}   # 제자리 회전 세기, 90° 시간 [초] — 실물: 170 으로 0.6초 = 92°
 CROSS_GO = 1.8          # 교차로: 정지선에서 건너편 차로까지 곧게 갈 시간 [초] (실물 보고 조정)
 JUNCTION_GO = 0.9        # 삼거리: 왼쪽 선이 사라진 걸 본 뒤 더 들어갈 시간 [초] (실물 보고 조정)
 LOG = Path(__file__).parent / "auto_run"
@@ -60,15 +61,11 @@ def main(url, port="COM9", limit=120, plan=None):
             time.sleep(.05)
 
     def turn(side):
-        """제자리 회전: 0.7초는 무조건 돌고, 그 뒤 두 선이 가운데 가까이 보이면 멈춤 (최대 3초)."""
-        cmd = command("a" if side == "left" else "d")
+        """제자리 90° 회전: 실물에서 잰 시간만큼 (선 보고 멈추는 방식은 모퉁이마다 들쭉날쭉해서 바꿈)."""
         start = time.time()
-        while time.time() - start < 3.0:
-            send(cmd)
-            if time.time() - start > .7 and frame["img"] is not None:
-                err, blocked, _, pts = lane(frame["img"])
-                if err is not None and abs(err) < .3 and not blocked and len(pts) >= 2:
-                    break
+        p = TURN_POWER
+        cmd = f"{-p} {p} 0\n" if side == "left" else f"{p} {-p} 0\n"
+        send(cmd.encode(), TURN_90[side])
         send(command(" "), .2)
         say(f"{'왼쪽' if side == 'left' else '오른쪽'} 회전 끝 ({time.time() - start:.1f}s)")
 
