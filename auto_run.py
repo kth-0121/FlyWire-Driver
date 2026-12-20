@@ -18,6 +18,7 @@ from phone_drive import Lane, command, steer_cmd, GAIN
 # 출발선에서 코스 순서대로 만나는 가로선: ① 경사로 정지선 (3초 서고 지나감) ② 오른쪽 아래 모퉁이 좌회전
 # ③ 오른쪽 가운데 삼거리 좌회전 ④ 교차로 정지선 (지나감) — 여기까지 해 보고 멈춤
 PLAN = ["stop3", "left", "left", "straight"]
+JUNCTION_GO = 0.9        # 삼거리: 왼쪽 선이 사라진 걸 본 뒤 더 들어갈 시간 [초] (실물 보고 조정)
 LOG = Path(__file__).parent / "auto_run"
 
 
@@ -84,11 +85,25 @@ def main(url, port="COM9", limit=120, plan=None):
         elif act == "straight":
             send(steer_cmd(0, 125), .9)
         ignore_until = time.time() + 1.2
+    seen_left, gone = 0.0, 0                     # 왼쪽 선을 최근에 본 시각, 가까운 띠에서 왼쪽 선이 사라진 프레임 수
     try:
         while time.time() - t0 < limit:
             err, blocked, _, pts = lane(frame["img"])
             if time.time() < ignore_until:
                 blocked = False
+            near_left = any(lx is not None for lx, _ in lane.last[2:5])     # 가운데~가까운 띠의 왼쪽 선
+            if near_left:
+                seen_left, gone = time.time(), 0
+            elif time.time() - seen_left < 1.5:
+                gone += 1
+            if gone >= 4 and step < len(PLAN) and PLAN[step] == "left" and time.time() > ignore_until:
+                step += 1
+                say(f"왼쪽으로 길이 열림 (삼거리) → 왼쪽 회전 ({step}번째 동작)")
+                snap(f"junction{step}_left")
+                send(steer_cmd(0, 125), JUNCTION_GO)     # 열린 길 가운데까지 더 들어감 (카메라는 차보다 앞을 봄)
+                turn("left")
+                ignore_until, gone, seen_left = time.time() + 1.2, 0, 0.0
+                continue
             if blocked:
                 send(command(" "), .3)
                 if step >= len(PLAN):
