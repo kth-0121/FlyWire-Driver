@@ -19,7 +19,7 @@ from phone_drive import Lane, command, steer_cmd, GAIN
 # ③ 오른쪽 가운데 삼거리 좌회전 ④ 교차로 정지선 (지나감) — 여기까지 해 보고 멈춤
 PLAN = ["stop3", "left", "left", "straight"]
 # 왼쪽 위 모퉁이(북쪽 보고, 앞머리가 테두리 선 10cm 앞)에서 직각주차 후 세로길 북쪽 정지선까지 — 실물에서 맞춘 값
-PARK = "!right0,@2.7:right~,fwd2.7,@0:right~,rev1.5,wait2,fwd1.5,@0:right~,fwd2.3,@0:right,@2.9:right"   # ~ = 주차장 안 회전은 화면으로 안 맞춤. 세로길 우회전: 3.5초는 늦었음 → 2.9
+PARK = "!right0,@2.7:right~,fwd2.7,@0:right~,rev1.2,wait2,fwd1.2,@0:right~,fwd2.3,@0:right,@2.2:right"   # ~ = 주차장 안 회전은 화면으로 안 맞춤. 실물 조정: 후진 1.5 너무 깊음 → 1.2, 세로길 우회전 3.5·2.9 늦음 → 2.2
 TURN_POWER, TURN_90 = 170, {"right": 0.59, "left": 0.55}   # 제자리 회전 세기, 90° 시간 [초] — 실물: 오른쪽 0.6초 = 92°, 왼쪽 0.59초 = 97°
 YAW_OK, YAW_PULSE = .12, .11     # 회전 뒤 방향 맞춤: 이만큼 안이면 됨, 한 번에 조금 돌리는 시간 [초] (≈10°)
 CROSS_GO = 1.8          # 교차로: 정지선에서 건너편 차로까지 곧게 갈 시간 [초] (실물 보고 조정)
