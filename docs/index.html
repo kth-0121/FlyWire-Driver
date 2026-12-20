@@ -715,7 +715,7 @@ function buildWires(mount) {
     const v5 = unoPin(PPIN["5V"], false), gP = unoPin(PPIN.GND, false), d12 = unoPin(DPIN[12], true), d11 = unoPin(DPIN[11], true), gD = unoPin(DPIN.GND, true);
     route(w9, [pinTop(36.2), [-103, 36.2, 108], [-103, 30, 108], [v5.x, 30, 108], [v5.x, v5.y, 108], plug(k, v5)], RED, .6);
     route(w9, [pinTop(38.7), [-103, 38.7, 110], [-104.5, 38.7, 110], [-104.5, 31.3, 110], [gP.x, 31.3, 110], [gP.x, gP.y, 110], plug(k, gP)], BLK, .6);
-    route(w9, [pinTop(41.3), [-103, 41.3, 100], [d12.x, 41.3, 100], [d12.x, d12.y, 100], plug(k, d12)], 0x27ae60, .6);
+    route(w9, [pinTop(41.3), [-103, 41.3, 100], [-103, 28.5, 100], [d12.x, 28.5, 100], [d12.x, d12.y, 100], plug(k, d12)], 0x27ae60, .6);   // TXD → D12 바로: 저항 줄(y 36~46) 을 피해 Uno 쪽으로 먼저 내려감
     route(w9, [plug(k, d11), [d11.x, d11.y, 103], [d11.x, 49, 103], [-73.5, 49, 103], [-73.5, 46, RZ + 3], [-73.5, 46, RZ]], ORG, .6);      // D11 → 저항 ① 오른쪽
     route(w9, [[-86.5, 46, RZ], [-86.5, 46, 97], [-100, 46, 97], [-100, 43.8, 97], [-103, 43.8, 97], pinTop(43.8)], ORG, .6);             // 저항 ① 왼쪽 → RXD
     route(w9, [[-86.5, 46, RZ], [-88, 46, RZ + 2], [-88, 36, RZ + 2], [-86.5, 36, RZ]], GRY, .45, 1);                                  // 만나는 점 → 저항 ②
