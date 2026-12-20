@@ -8,13 +8,16 @@ python phone_drive.py none COM9                          카메라 없이 키보
 키 (창을 한 번 클릭한 뒤):
   스페이스 = 자동 주행 켜기/끄기 (끄면 정지)
   w 앞 · s 뒤 · a 왼쪽 · d 오른쪽 = 누르고 있는 동안 직접 조종 (자동 중이어도 우선). 떼면 다시 자동
+  c = 보정 (차를 길 한가운데에 똑바로 놓고 누름 → 그 화면의 선 위치를 기준으로 저장)
   q = 끝
 자동 주행: 앞에 가로선(모퉁이·정지선)이 가까이 보이면 멈추고 기다림 → w(지나가기) · a/d(돌기) 를 누르고 있다가 떼면 다시 자동.
 화면 왼쪽 = 카메라, 오른쪽 = 흰 선으로 본 것 (노랑 = 왼쪽 선, 하늘 = 오른쪽 선, 빨강 점 = 따라갈 가운데).
 창은 tkinter (설치된 OpenCV 가 창 없는 headless 판이라 cv2.imshow 를 못 씀).
 """
+import json
 import sys
 import threading
+from pathlib import Path
 import time
 import tkinter as tk
 
@@ -26,6 +29,7 @@ from PIL import Image, ImageTk
 SPEED, TURN = 150, 110                     # 직접 조종 세기 (-255~255)
 AUTO_SPEED, GAIN, MAX_TURN = 95, 0.9, 0.55   # 자동: 기본 세기, 조향 비례 이득, 최대 조향 (실물 보고 조정)
 KEYS = {"w": (1, 1), "s": (-1, -1), "a": (-1, 1), "d": (1, -1)}
+ROI_TOP = .3                               # 화면 위 30% 아래만 봄 (먼 곳일수록 양쪽 선이 함께 보임). 가로 카메라 기준
 
 
 def command(key):
@@ -41,16 +45,21 @@ def steer_cmd(turn, base=AUTO_SPEED):
     return f"{round(base * (1 + t))} {round(base * (1 - t))} 0\n".encode()
 
 
+REF = Path(__file__).parent / "lane_ref.json"   # 보정 결과 (띠마다 왼쪽·오른쪽 선의 기준 x)
+
+
 class Lane:
-    """화면 아래 45% 에서 흰 선을 찾아 차로 가운데 오차(-1 왼쪽 ~ 1 오른쪽)와 '앞에 가로선' 여부를 냄."""
+    """화면 아래쪽에서 흰 선을 찾아 차로 가운데 오차(-1 왼쪽 ~ 1 오른쪽)와 '앞에 가로선' 여부를 냄.
+    보정(lane_ref.json) 이 있으면 보이는 선이 기준 위치에서 벗어난 만큼으로 오차를 냄 (렌즈 치우침·한쪽 선만 보여도 됨)."""
 
     def __init__(self):
+        self.ref = json.loads(REF.read_text()) if REF.exists() else None
         self.width = None                  # 두 선 사이 너비 (픽셀, 띠마다), 한쪽만 보일 때 씀
         self.off = False                   # 코스(검은 판) 가 화면 아래쪽에 거의 없음 = 코스 밖
 
     def __call__(self, bgr):
         h, w = bgr.shape[:2]
-        roi = bgr[int(h * .55):]
+        roi = bgr[int(h * ROI_TOP):]
         hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
         v, s = hsv[..., 2], hsv[..., 1]
         # 바닥(밝은 회색 타일)도 꽤 밝아서 밝기만으로는 테이프와 헷갈림 → 검은 판 위·가장자리의 밝은 것만 테이프로 봄
@@ -61,11 +70,12 @@ class Lane:
             return None, False, np.zeros_like(board), []
         otsu, _ = cv2.threshold(v[board].reshape(-1, 1), 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
         white = (v > np.clip(otsu, 180, 225)) & (s < 60) & board   # 판 위에서 밝고 색이 옅은 것 = 흰 테이프
-        bands = np.array_split(white, 5)                      # 위(먼 곳) → 아래(가까운 곳)
+        white = cv2.morphologyEx(white.astype(np.uint8), cv2.MORPH_OPEN, np.ones((3, 3), np.uint8)) > 0   # 판 표면 반짝임 점 제거
+        bands = np.array_split(white, 6)                      # 위(먼 곳) → 아래(가까운 곳)
         if self.width is None:
             self.width = [w * .8] * len(bands)
-        errs, wts, pts = [], [], []
-        blocked = bands[3].mean(axis=0) > .12                 # 가까운 띠에서 가로로 흰 것이 화면 너비 60% 넘게 = 앞에 가로선
+        errs, wts, pts, self.last = [], [], [], []
+        blocked = bands[4].mean(axis=0) > .12                 # 가까운 띠에서 가로로 흰 것이 화면 너비 60% 넘게 = 앞에 가로선
         blocked = blocked.mean() > .6
         y0 = 0
         for i, b in enumerate(bands):
@@ -86,6 +96,10 @@ class Lane:
                 c = None
             yc = y0 + b.shape[0] / 2
             y0 += b.shape[0]
+            self.last.append((lx, rx))
+            if self.ref is not None:                          # 보정 기준: 선이 오른쪽으로 밀려 보이면 차가 왼쪽에 있음 → 오른쪽으로
+                d = [(x - r) / mid for x, r in ((lx, self.ref[i][0]), (rx, self.ref[i][1])) if x is not None and r is not None]
+                c = mid * (1 + float(np.mean(d))) if d else None
             if c is not None:
                 errs.append((c - mid) / mid)
                 wts.append(1 + i)                            # 가까운 띠일수록 무겁게
@@ -124,6 +138,12 @@ def main(url, port="COM5"):
             root.destroy()
         elif k == "space":
             st["auto"] = not st["auto"] and cam
+        elif k == "c" and frame["img"] is not None:          # 보정: 지금 화면의 선 위치를 기준으로 저장
+            lane.ref = None
+            lane(frame["img"])
+            REF.write_text(json.dumps([[None if x is None else int(x) for x in p] for p in lane.last]))
+            lane.ref = json.loads(REF.read_text())
+            status.config(text=f"보정 저장: {lane.ref}")
         else:
             held[k] = time.time()
 
@@ -166,7 +186,7 @@ def main(url, port="COM5"):
         rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
         side = np.zeros_like(rgb)
         if white is not None:
-            y0 = int(h * .55)
+            y0 = int(h * ROI_TOP)
             side[y0:][white] = (230, 230, 230)
             for c, yc, lx, rx in pts:
                 yy = int(y0 + yc)
