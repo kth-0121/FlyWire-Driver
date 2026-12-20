@@ -218,7 +218,8 @@ if __name__ == "__main__":
     test = np.full((640, 480, 3), 60, np.uint8)       # 검은 판 (밝기 60)
     test[400:, 40:60] = 255
     test[400:, 420:440] = 255                     # 왼쪽·오른쪽 선이 가운데에 대칭 → 오차 ≈ 0
-    e, blk, _, _ = Lane()(test)
+    lt = Lane(); lt.ref = None                       # 자체 점검은 보정 없이
+    e, blk, _, _ = lt(test)
     assert e is not None and abs(e) < .05 and not blk, e
     if len(sys.argv) < 2:
         sys.exit(__doc__)
